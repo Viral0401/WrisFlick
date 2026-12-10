@@ -190,6 +190,61 @@ its `STATE`). For a `ROT` row, any `AIM` it causes comes before its `ORI`.
 (Kotlin `Float.toString()`, which may use exponents such as `8.3E-4`). WPM is
 not written; it is derived from `SUMMARY` and the final `STATE`.
 
+## Comparing outputs
+
+`tools/expected/compare_expected.py EXPECTED ACTUAL` decides whether an
+implementation matches the reference. Every implementation's tests follow the
+same rules:
+
+1. Both files start with `# wrisflick-expected v1`. Other `#` lines (producer,
+   trace name) are ignored.
+2. Both have the same number of rows, and row *i* has the same `t_ns` and
+   `event` in both.
+3. **Discrete outputs must match exactly**: every field of `AIM`, `SELECT`,
+   `DELETE`, `STATE` and `SUMMARY`.
+4. **Continuous outputs match within an absolute tolerance** of
+   **1e-6 rad**: each of the four `ORI` values. The text form doesn't matter
+   (`-7.172611E-4` equals `-0.0007172611`).
+
+### Why a tolerance, and why 1e-6 rad
+
+The same float32 formula can give slightly different results in Kotlin, C++
+and Swift:
+- `asin`/`atan2` come from different math libraries (Java's `Math` may use CPU
+  intrinsics; C++ uses the platform's libm), and Java only promises 1–2 ulps of
+  accuracy, so a result can land one float32 step apart after rounding;
+- C++ compilers may fuse `a*b + c` into one fused multiply-add instruction,
+  which rounds once instead of twice (we build with `-ffp-contract=off`, but
+  the tolerance is a safety net, not a substitute);
+- the smoothing filter carries these differences forward. It is an exponential
+  moving average, so an input difference shrinks by ×0.75 each step instead
+  of growing; the gap stays at a few ulps.
+
+How big 1e-6 rad is:
+
+| Quantity | Size (rad) | vs. tolerance |
+|---|---|---|
+| float32 step (ulp) near the 0.12 aim threshold | 7.5e-9 | tolerance ≈ 130 ulps |
+| float32 step at π, the largest angle | 2.4e-7 | tolerance ≈ 4 ulps |
+| Sensor noise on a still wrist | ~1e-3 | 1,000× larger than tolerance |
+| Dead zone (smallest decision quantity) | 0.06 | 60,000× larger |
+
+So 1e-6 easily absorbs every legitimate last-bit difference, while any real
+porting mistake (a wrong sign, a wrong axis, a missed filter step) shows up as
+an error of 1e-3 or more and fails. Using one absolute value is fine because
+angles are bounded by π.
+
+### Boundary ties
+
+A discrete output can still differ if a smoothed angle lands within a few
+ulps of a threshold, because the two implementations can then fall on opposite
+sides. This is rare: during a typical tilt the angle moves about 0.008 rad per
+sample, so the chance of a sample landing within 1e-6 of a threshold is about
+2 in 10,000 per crossing. The comparator prints the last `ORI` rows before
+any discrete mismatch so a tie is easy to recognise. A tie is still a failure:
+fix synthetic traces by moving the scenario off the threshold, and record any
+tie found in a real trace in that trace's metadata `description`.
+
 ## Versioning
 
 Adding optional metadata keys or row kinds that engines may ignore does not

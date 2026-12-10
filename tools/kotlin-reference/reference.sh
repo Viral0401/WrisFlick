@@ -5,6 +5,9 @@
 #   tools/kotlin-reference/reference.sh           # (re)write expected files
 #   tools/kotlin-reference/reference.sh --check   # fail if any expected file is stale
 #
+# --check compares with tools/expected/compare_expected.py: discrete outputs
+# exactly, angles within a tolerance (JVMs may differ in the last float bit).
+#
 # Needs: kotlinc (brew install kotlin) and a JDK. No Android SDK required.
 set -euo pipefail
 
@@ -38,7 +41,7 @@ while IFS= read -r trace; do
   out="$tmp/$(basename "$expected")"
   java -jar "$JAR" "$trace" "$out"
   if [[ $CHECK -eq 1 ]]; then
-    cmp -s "$out" "$expected" || stale+=("${expected#$ROOT/}")
+    python3 "$ROOT/tools/expected/compare_expected.py" "$expected" "$out" || stale+=("${expected#$ROOT/}")
   else
     cp "$out" "$expected"
     echo "wrote ${expected#$ROOT/}" >&2
