@@ -1,0 +1,7 @@
+# wrisflick-expected v1
+# trace=aim_threshold_edges.trace.csv
+# producer=kotlin-reference
+t_ns,event,a0,a1,a2,a3
+3110000000,AIM,UP,0,,
+6610000000,AIM,RIGHT,1,,
+9000000000,SUMMARY,0,0,0,-

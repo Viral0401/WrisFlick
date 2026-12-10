@@ -23,6 +23,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.*
+import io.github.viral0401.wrisflick.logic.ArcDecoder
+import io.github.viral0401.wrisflick.logic.Direction
+import io.github.viral0401.wrisflick.logic.TypingState
 import io.github.viral0401.wrisflick.presentation.theme.WrisFlickTheme
 import kotlin.math.roundToInt
 
@@ -56,23 +59,13 @@ fun WrisFlickApp() {
     val radial = if (isRound) PaddingValues(horizontal = 18.dp, vertical = 12.dp)
     else PaddingValues(horizontal = 8.dp, vertical = 8.dp)
 
-    // --- Typing state (your original) ---
-    var typed by remember { mutableStateOf("") }
-    var codeBuffer by remember { mutableStateOf("") }
-    var candidates by remember { mutableStateOf(listOf<String>()) }
-    var selectedIndex by remember { mutableIntStateOf(0) }
+    // --- Typing state: one immutable value, updated by pure transitions (logic/TypingState.kt) ---
+    var typing by remember { mutableStateOf(TypingState()) }
 
     var hoverAngle by remember { mutableStateOf(0f) }
     var hiIndex by remember { mutableIntStateOf(0) }
 
     val focusRequester = remember { FocusRequester() }
-
-    // --- Metrics (lightweight, session-level) ---
-    var sessionStartMs by remember { mutableStateOf<Long?>(null) }
-    var sessionEndMs by remember { mutableStateOf<Long?>(null) }
-    var selectCount by remember { mutableIntStateOf(0) }
-    var deleteCount by remember { mutableIntStateOf(0) }
-    var commitCount by remember { mutableIntStateOf(0) }
 
     // --- Survey answers ---
     var comfort by remember { mutableIntStateOf(4) }     // 1..7
@@ -82,40 +75,18 @@ fun WrisFlickApp() {
 
     fun nowMs(): Long = SystemClock.elapsedRealtime()
 
-    fun ensureSessionStarted() {
-        if (sessionStartMs == null) sessionStartMs = nowMs()
-    }
-
     fun resetSession() {
-        typed = ""
-        codeBuffer = ""
-        candidates = emptyList()
-        selectedIndex = 0
-        sessionStartMs = null
-        sessionEndMs = null
-        selectCount = 0
-        deleteCount = 0
-        commitCount = 0
+        typing = TypingState()
         comfort = 4; fatigue = 4; control = 4; frustration = 4
     }
 
     fun commitCurrentWord() {
-        if (codeBuffer.isEmpty() && candidates.isEmpty()) return
-        ensureSessionStarted()
-
-        val commit = candidates.getOrNull(selectedIndex) ?: ArcDecoder.expand(codeBuffer)
-        typed += (if (typed.isEmpty()) "" else " ") + commit
-        codeBuffer = ""
-        candidates = emptyList()
-        selectedIndex = 0
-
-        commitCount += 1
-        sessionEndMs = nowMs()
+        typing = typing.commit(nowMs())
     }
 
     fun finishTypingToSurvey() {
         // Long-press anywhere on typing screen to finish the session
-        if (sessionStartMs != null) sessionEndMs = nowMs()
+        typing = typing.finish(nowMs())
         screen = FlowScreen.SURVEY
     }
 
@@ -128,24 +99,8 @@ fun WrisFlickApp() {
             }
             classifier.start { dir ->
                 when (dir) {
-                    Direction.SHAKE -> {
-                        ensureSessionStarted()
-                        // delete last word (your original)
-                        val parts = typed.trimEnd().split(" ")
-                        typed = parts.dropLast(1).joinToString(" ")
-                        codeBuffer = ""
-                        candidates = emptyList()
-                        selectedIndex = 0
-                        deleteCount += 1
-                    }
-                    Direction.CENTER -> {
-                        ensureSessionStarted()
-                        val token = ArcDecoder.tokenForArcIndex(hiIndex)
-                        codeBuffer += token
-                        candidates = ArcDecoder.candidatesFor(codeBuffer)
-                        selectedIndex = 0
-                        selectCount += 1
-                    }
+                    Direction.SHAKE -> typing = typing.deleteWord(nowMs())
+                    Direction.CENTER -> typing = typing.select(hiIndex, nowMs())
                 }
             }
         }
@@ -183,16 +138,8 @@ fun WrisFlickApp() {
                 FlowScreen.TYPING -> {
                     // --- YOUR EXISTING MAIN UI (kept same layout / offsets) ---
 
-                    val rawTyped = if (codeBuffer.isNotEmpty()) ArcDecoder.expand(codeBuffer) else ""
-
-                    val predicted = when {
-                        candidates.isNotEmpty() -> {
-                            val idx = selectedIndex.coerceIn(0, candidates.lastIndex)
-                            candidates[idx]
-                        }
-                        codeBuffer.isNotEmpty() -> rawTyped
-                        else -> ""
-                    }
+                    val rawTyped = typing.rawTyped
+                    val predicted = typing.predicted
 
                     val centerPreview =
                         if (rawTyped.isNotEmpty() || predicted.isNotEmpty()) {
@@ -206,9 +153,9 @@ fun WrisFlickApp() {
                             .fillMaxSize()
                             .background(MaterialTheme.colors.background)
                             .onRotaryScrollEvent { event ->
-                                if (candidates.isNotEmpty()) {
+                                if (typing.candidates.isNotEmpty()) {
                                     val delta = if (event.verticalScrollPixels > 0) 1 else -1
-                                    selectedIndex = (selectedIndex + delta).mod(candidates.size)
+                                    typing = typing.cycleCandidate(delta)
                                     true
                                 } else false
                             }
@@ -227,7 +174,7 @@ fun WrisFlickApp() {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = typed,
+                                text = typing.typed,
                                 style = MaterialTheme.typography.title3.copy(fontWeight = FontWeight.SemiBold)
                             )
 
@@ -264,17 +211,11 @@ fun WrisFlickApp() {
                 )
 
                 FlowScreen.SUMMARY -> {
-                    val start = sessionStartMs
-                    val end = sessionEndMs
-                    val durationSec = if (start != null && end != null && end > start) (end - start) / 1000.0 else 0.0
-                    val chars = typed.length.coerceAtLeast(0)
-                    val wpm = if (durationSec > 0.0 && chars > 1) ((chars - 1) / durationSec) * (60.0 / 5.0) else 0.0
-
                     SummaryScreen(
-                        wpm = wpm,
-                        selects = selectCount,
-                        deletes = deleteCount,
-                        commits = commitCount,
+                        wpm = typing.wpm(),
+                        selects = typing.selectCount,
+                        deletes = typing.deleteCount,
+                        commits = typing.commitCount,
                         comfort = comfort,
                         fatigue = fatigue,
                         control = control,

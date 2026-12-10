@@ -141,19 +141,52 @@ t_ns,kind,v0,v1,v2,v3,v4,v5
 510000000,NOTE,expect AIM UP,,,,,
 ```
 
-## Expected-output files (draft, finalised in step 1.2)
+## Replay semantics
 
-Each trace `X.trace.csv` may have a sibling `X.expected.csv`, written by the
-Kotlin reference implementation, that lists the engine outputs in order:
+A trace describes inputs only; how an engine reacts is defined by these rules,
+which mirror today's Android app:
+
+1. Replay starts on the **calibration screen with sensors running**. Gestures
+   there already change the typing state (a known app bug, kept on purpose
+   until the bug-fix step).
+2. `CALIBRATE` stores the current smoothed pose as neutral and moves to the
+   **typing screen**. A later `CALIBRATE` only recalibrates.
+3. `TAP`, `CROWN` and `LONG_PRESS` act only on the typing screen; elsewhere
+   they are ignored.
+4. `LONG_PRESS` ends the session and **stops the sensors**: later `ROT`/`ACC`
+   rows are ignored.
+5. The clock for typing-state times is `floor(t_ns / 1e6)` ms of the row
+   being processed.
+
+## Expected-output files
+
+`X.trace.csv` has a sibling `X.expected.csv` listing every output the engine
+produced, in order. They are written by the Kotlin reference
+(`tools/kotlin-reference/reference.sh`), which runs the Android app's own logic
+classes. Any other implementation passes if it produces a byte-identical file.
 
 ```
 # wrisflick-expected v1
+# trace=type_hello_in.trace.csv
 # producer=kotlin-reference
-t_ns,event,arg
-1230000000,AIM,UP
-2450000000,SELECT,
-...
+t_ns,event,a0,a1,a2,a3
 ```
+
+| `event` | `a0` | `a1` | `a2` | `a3` | Emitted when |
+|---|---|---|---|---|---|
+| `AIM` | `UP`/`RIGHT`/`DOWN`/`LEFT` | arc index 0..3 | | | the aim changes |
+| `SELECT` | | | | | a clench is recognised |
+| `DELETE` | | | | | a shake is recognised |
+| `STATE` | committed text | code buffer (tokens `A`..`D`) | candidates joined by `\|` | selected index | the typing state changed (also on session-time-only changes) |
+| `SUMMARY` | selects | deletes | commits | `start_ms-end_ms` (either may be empty) | always, as the last row |
+
+`t_ns` is the timestamp of the input row that caused the output. Outputs caused
+by one input appear in the order the engine produced them (e.g. `SELECT` then
+its `STATE`).
+
+Floating-point values (pitch, WPM) are deliberately **not** written: different
+languages format doubles differently, and the goal is byte-identical files.
+WPM is derived from `SUMMARY` and the final `STATE`.
 
 ## Versioning
 

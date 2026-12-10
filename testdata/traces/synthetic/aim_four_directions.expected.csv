@@ -1,0 +1,9 @@
+# wrisflick-expected v1
+# trace=aim_four_directions.trace.csv
+# producer=kotlin-reference
+t_ns,event,a0,a1,a2,a3
+1170000000,AIM,UP,0,,
+2670000000,AIM,RIGHT,1,,
+4170000000,AIM,DOWN,2,,
+5670000000,AIM,LEFT,3,,
+7000000000,SUMMARY,0,0,0,-

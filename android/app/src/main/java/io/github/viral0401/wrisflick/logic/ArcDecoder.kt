@@ -1,4 +1,4 @@
-package io.github.viral0401.wrisflick.presentation
+package io.github.viral0401.wrisflick.logic
 
 object ArcDecoder {
 

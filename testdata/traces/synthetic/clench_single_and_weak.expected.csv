@@ -1,0 +1,8 @@
+# wrisflick-expected v1
+# trace=clench_single_and_weak.trace.csv
+# producer=kotlin-reference
+t_ns,event,a0,a1,a2,a3
+970000000,AIM,RIGHT,1,,
+1603000000,SELECT,,,,
+1603000000,STATE,,B,G,0
+4000000000,SUMMARY,1,0,0,1603-

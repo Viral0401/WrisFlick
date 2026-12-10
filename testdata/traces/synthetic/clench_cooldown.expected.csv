@@ -1,0 +1,9 @@
+# wrisflick-expected v1
+# trace=clench_cooldown.trace.csv
+# producer=kotlin-reference
+t_ns,event,a0,a1,a2,a3
+1103000000,SELECT,,,,
+1103000000,STATE,,A,A,0
+2003000000,SELECT,,,,
+2003000000,STATE,,AA,AA,0
+3500000000,SUMMARY,2,0,0,1103-

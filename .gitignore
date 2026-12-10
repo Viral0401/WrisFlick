@@ -12,3 +12,6 @@
 # Python
 __pycache__/
 *.pyc
+
+# Tool build outputs
+/tools/*/build/

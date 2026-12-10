@@ -1,0 +1,5 @@
+# wrisflick-expected v1
+# trace=idle_neutral.trace.csv
+# producer=kotlin-reference
+t_ns,event,a0,a1,a2,a3
+10000000000,SUMMARY,0,0,0,-
