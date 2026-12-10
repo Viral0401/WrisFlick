@@ -26,7 +26,7 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.system.exitProcess
 
-private const val ANGLE_TOLERANCE_RAD = 1e-5f
+private const val ANGLE_TOLERANCE_RAD = 1e-6f  // same tolerance as compare_expected.py
 
 private enum class Screen { CALIBRATION, TYPING, DONE }
 
@@ -89,6 +89,9 @@ private class Replay(private val traceName: String) {
             }
         }
         logic.onOrientation(ori[1], ori[2])
+        // Continuous values, compared within a tolerance (docs/trace-format.md).
+        row("ORI", ori[1].toString(), ori[2].toString(),
+            logic.smoothedPitch.toString(), logic.smoothedRoll.toString())
     }
 
     fun accel(ax: Float, ay: Float, az: Float) {
@@ -159,7 +162,7 @@ fun main(args: Array<String>) {
     File(args[1]).writeText(replay.finish())
 
     val notes = buildList {
-        if (replay.angleChecks > 0) add("angle check ${replay.angleChecks - replay.angleMismatches}/${replay.angleChecks} within 1e-5 rad")
+        if (replay.angleChecks > 0) add("angle check ${replay.angleChecks - replay.angleMismatches}/${replay.angleChecks} within 1e-6 rad")
         if (replay.ignoredUi > 0) add("${replay.ignoredUi} UI row(s) ignored (wrong screen)")
         if (unknownKinds.isNotEmpty()) add("ignored kinds: ${unknownKinds.joinToString()}")
     }

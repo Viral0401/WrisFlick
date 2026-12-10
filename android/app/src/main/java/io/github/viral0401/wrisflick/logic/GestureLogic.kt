@@ -35,6 +35,10 @@ class GestureLogic {
     private var rollSmooth  = 0f
     private var orientInit  = false
 
+    /** Read-only views of the filter state, for replay tests and debugging. */
+    val smoothedPitch: Float get() = pitchSmooth
+    val smoothedRoll: Float get() = rollSmooth
+
     // Saved neutral pose (set on calibrate)
     private var basePitch = 0f
     private var baseRoll  = 0f

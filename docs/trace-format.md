@@ -163,7 +163,8 @@ which mirror today's Android app:
 `X.trace.csv` has a sibling `X.expected.csv` listing every output the engine
 produced, in order. They are written by the Kotlin reference
 (`tools/kotlin-reference/reference.sh`), which runs the Android app's own logic
-classes. Any other implementation passes if it produces a byte-identical file.
+classes. How another implementation's output is compared against them is
+described under "Comparing outputs" below.
 
 ```
 # wrisflick-expected v1
@@ -174,6 +175,7 @@ t_ns,event,a0,a1,a2,a3
 
 | `event` | `a0` | `a1` | `a2` | `a3` | Emitted when |
 |---|---|---|---|---|---|
+| `ORI` | pitch | roll | smoothed pitch | smoothed roll | after every processed `ROT` row (radians, continuous) |
 | `AIM` | `UP`/`RIGHT`/`DOWN`/`LEFT` | arc index 0..3 | | | the aim changes |
 | `SELECT` | | | | | a clench is recognised |
 | `DELETE` | | | | | a shake is recognised |
@@ -182,11 +184,11 @@ t_ns,event,a0,a1,a2,a3
 
 `t_ns` is the timestamp of the input row that caused the output. Outputs caused
 by one input appear in the order the engine produced them (e.g. `SELECT` then
-its `STATE`).
+its `STATE`). For a `ROT` row, any `AIM` it causes comes before its `ORI`.
 
-Floating-point values (pitch, WPM) are deliberately **not** written: different
-languages format doubles differently, and the goal is byte-identical files.
-WPM is derived from `SUMMARY` and the final `STATE`.
+`ORI` values are written as each language's shortest exact float32 text
+(Kotlin `Float.toString()`, which may use exponents such as `8.3E-4`). WPM is
+not written; it is derived from `SUMMARY` and the final `STATE`.
 
 ## Versioning
 
