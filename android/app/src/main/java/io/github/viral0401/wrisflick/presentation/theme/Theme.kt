@@ -1,4 +1,4 @@
-package com.example.wristtype.presentation.theme
+package io.github.viral0401.wrisflick.presentation.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -18,7 +18,7 @@ private val DarkColors = Colors(
 )
 
 @Composable
-fun WristTheme(content: @Composable () -> Unit) {
+fun WrisFlickTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colors = DarkColors,
         typography = Typography(),   // default is fine for now

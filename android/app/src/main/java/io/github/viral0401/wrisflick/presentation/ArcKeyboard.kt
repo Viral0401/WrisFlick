@@ -1,4 +1,4 @@
-package com.example.wristtype.presentation
+package io.github.viral0401.wrisflick.presentation
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background

@@ -1,4 +1,4 @@
-package com.example.wristtype.presentation
+package io.github.viral0401.wrisflick.presentation
 
 enum class StudyScreen {
     CONSENT, INSTRUCTIONS, CALIBRATION, TYPING, SURVEY, SUMMARY

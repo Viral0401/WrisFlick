@@ -1,4 +1,4 @@
-package com.example.wristtype.presentation
+package io.github.viral0401.wrisflick.presentation
 
 import android.os.Bundle
 import android.os.SystemClock
@@ -23,7 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.*
-import com.example.wristtype.presentation.theme.WristTheme
+import io.github.viral0401.wrisflick.presentation.theme.WrisFlickTheme
 import kotlin.math.roundToInt
 
 
@@ -34,8 +34,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            WristTheme {
-                WristFlickApp()
+            WrisFlickTheme {
+                WrisFlickApp()
             }
         }
     }
@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun WristFlickApp() {
+fun WrisFlickApp() {
     val context = LocalContext.current
     val classifier = remember { FlickClassifier(context) }
 
@@ -306,7 +306,7 @@ private fun ConsentScreen(onAccept: () -> Unit) {
                 Text("Consent", style = MaterialTheme.typography.title3.copy(fontWeight = FontWeight.SemiBold))
             }
             item { Spacer(Modifier.height(6.dp)) }
-            item { Text("WristFlick is a research prototype.", style = MaterialTheme.typography.caption2) }
+            item { Text("WrisFlick is a research prototype.", style = MaterialTheme.typography.caption2) }
             item { Spacer(Modifier.height(6.dp)) }
             item { Text("If you agree, we record:", style = MaterialTheme.typography.caption2) }
             item { Text("• timing (for WPM)", style = MaterialTheme.typography.caption2) }

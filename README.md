@@ -1,6 +1,6 @@
 # WrisFlick
 
-WristType is a research prototype for **one-handed text entry on a round smartwatch** (tested on **Galaxy Watch 4 Classic**) that maps **simple wrist/palm directional movement** into **4 character groups**. A circular on-screen ring highlights the currently targeted group, and the UI shows both:
+WrisFlick is a research prototype for **one-handed text entry on a round smartwatch** (tested on **Galaxy Watch 4 Classic**) that maps **simple wrist/palm directional movement** into **4 character groups**. A circular on-screen ring highlights the currently targeted group, and the UI shows both:
 
 - **PREDICTED** word
 - **[ACTUALLY TYPED]** raw group-code expansion
@@ -21,7 +21,7 @@ This project is inspired by prior smartwatch text-entry work (e.g., **WrisText**
 ## How it works (high level)
 
 ### Input
-- Uses watch IMU sensors (rotation vector + gyroscope + accelerometer) to estimate a **direction angle**.
+- Uses the watch's game rotation vector (fused orientation) to estimate wrist pitch/roll, and the accelerometer to detect clench and shake gestures.
 - The angle is converted into one of **4 groups**:
   - **UP** → `ABCDEF`
   - **RIGHT** → `GHIJKL`
@@ -71,7 +71,13 @@ This project is inspired by prior smartwatch text-entry work (e.g., **WrisText**
 
 ## Project Structure
 
-**Key files**
+```
+WrisFlick/
+├── android/   Wear OS app (Kotlin, Jetpack Compose) — Gradle project root
+└── core/      (planned) shared C++17 engine behind a C API
+```
+
+**Key files** (in `android/app/src/main/java/io/github/viral0401/wrisflick/presentation/`)
 - `MainActivity.kt`  
   App screens + typing flow + survey flow.
 - `FlickClassifier.kt`  
@@ -91,7 +97,7 @@ This project is inspired by prior smartwatch text-entry work (e.g., **WrisText**
 - A Wear OS device (Galaxy Watch 4 Classic recommended)
 
 ### Run
-1. Open the project in Android Studio.
+1. Open the `android/` folder (not the repo root) in Android Studio.
 2. Select your Wear OS run configuration.
 3. Deploy to watch / emulator.
 

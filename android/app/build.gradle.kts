@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.wristtype"
+    namespace = "io.github.viral0401.wrisflick"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.wristtype"
+        applicationId = "io.github.viral0401.wrisflick"
         minSdk = 30
         targetSdk = 36
         versionCode = 1

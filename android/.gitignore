@@ -1,0 +1,7 @@
+# Gradle / Android Studio (paths relative to android/)
+.gradle/
+/build
+/captures
+/local.properties
+.externalNativeBuild
+.cxx

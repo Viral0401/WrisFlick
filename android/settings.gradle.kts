@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "WristType"
+rootProject.name = "WrisFlick"
 include(":app")

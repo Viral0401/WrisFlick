@@ -1,4 +1,4 @@
-package com.example.wristtype.presentation
+package io.github.viral0401.wrisflick.presentation
 
 import android.content.Context
 import org.json.JSONObject
@@ -10,7 +10,7 @@ class StudyLogger(private val context: Context) {
 
     fun startSession(participantId: String) {
         val safeId = participantId.ifBlank { "anon" }.replace(Regex("[^a-zA-Z0-9_-]"), "_")
-        val name = "wristflick_session_${safeId}_${System.currentTimeMillis()}.jsonl"
+        val name = "wrisflick_session_${safeId}_${System.currentTimeMillis()}.jsonl"
         file = File(context.filesDir, name)
         log("session_start", mapOf("participantId" to safeId))
     }
