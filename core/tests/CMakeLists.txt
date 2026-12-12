@@ -9,8 +9,11 @@ FetchContent_MakeAvailable(googletest)
 
 add_executable(wrisflick_tests
   api_test.cpp
+  decoder_test.cpp
 )
 target_link_libraries(wrisflick_tests PRIVATE wrisflick GTest::gtest_main wf_build_options)
+# White-box tests of internal classes (decoder, engines) use the private headers.
+target_include_directories(wrisflick_tests PRIVATE ${PROJECT_SOURCE_DIR}/src)
 
 include(GoogleTest)
 # List tests when ctest runs, not at build time: a broken test runtime (e.g. a

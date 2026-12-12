@@ -41,6 +41,7 @@ endif()
 # ---------------------------------------------------------------- library
 add_library(wrisflick STATIC
   src/api.cpp
+  src/decoder.cpp
 )
 add_library(wrisflick::wrisflick ALIAS wrisflick)
 
