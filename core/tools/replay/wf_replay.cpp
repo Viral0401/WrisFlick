@@ -2,18 +2,24 @@
 // outputs in the expected-file format, so they can be compared with the Kotlin
 // reference (tools/expected/compare_expected.py).
 //
-//   wf_replay <in.trace.csv> <out.csv> --gestures-from <kotlin.expected.csv>
+//   wf_replay <in.trace.csv> <out.csv>                          full replay
+//   wf_replay <in.trace.csv> <out.csv> --gestures-from <exp>    text engine only
 //
-// Step 1.4 mode (--gestures-from): the gesture engine isn't ported yet, so
-// AIM/SELECT/DELETE/ORI rows are taken from the Kotlin expected file (copied
-// through unchanged) and drive the C++ *text engine*; every STATE and the
-// SUMMARY row are produced by C++. Step 1.5 adds a mode where the C++
-// gesture engine produces those rows from the sensor samples too.
+// Full replay: every sensor sample goes to the C++ gesture engine, its
+// events drive the C++ text engine, and every output row (AIM, ORI, SELECT,
+// DELETE, STATE, SUMMARY) is produced by C++.
 //
-// The screen logic mirrors tools/kotlin-reference/src/Reference.kt and the
-// replay rules in docs/trace-format.md.
+// Text-only (--gestures-from): AIM/SELECT/DELETE/ORI rows are copied from a
+// Kotlin expected file instead of computed, so a failure can be pinned on the
+// text engine alone.
+//
+// Screen logic mirrors tools/kotlin-reference/src/Reference.kt and the replay
+// rules in docs/trace-format.md. Only the public C API is used, exactly as
+// the watch apps use it.
 #include <cstdio>
 #include <iostream>
+#include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -62,124 +68,189 @@ Snapshot snapshot(const wf_text* t) {
   return s;
 }
 
+const char* dir_name(wf_direction d) {
+  switch (d) {
+    case WF_DIR_UP: return "UP";
+    case WF_DIR_RIGHT: return "RIGHT";
+    case WF_DIR_DOWN: return "DOWN";
+    case WF_DIR_LEFT: return "LEFT";
+    default: return "NONE";
+  }
+}
+
+// %.9g: enough digits to round-trip any float exactly.
+std::string fmt(float v) {
+  char buf[32];
+  std::snprintf(buf, sizeof buf, "%.9g", static_cast<double>(v));
+  return buf;
+}
+
+float to_float(const Row& r, size_t i) {
+  try {
+    return std::stof(r.f[i]);  // strtof: parses straight to float32, as the spec requires
+  } catch (const std::exception&) {
+    throw std::runtime_error("trace line " + std::to_string(r.line) + ": bad number '" + r.f[i] + "'");
+  }
+}
+
 class Replay {
  public:
-  Replay(std::vector<Row> gestures, std::string trace_name)
-      : gestures_(std::move(gestures)), text_(wf_text_create()), last_(snapshot(text_)) {
-    if (text_ == nullptr) throw std::runtime_error("wf_text_create failed");
+  // `kotlin_gestures` set => text-only mode.
+  Replay(std::optional<std::vector<Row>> kotlin_gestures, const std::string& trace_name)
+      : kotlin_(std::move(kotlin_gestures)),
+        gesture_(wf_gesture_create(nullptr), wf_gesture_destroy),
+        text_(wf_text_create(), wf_text_destroy) {
+    if (!gesture_ || !text_) throw std::runtime_error("engine creation failed");
+    last_ = snapshot(text_.get());
     out_ += "# wrisflick-expected v1\n# trace=" + trace_name + "\n# producer=cpp-core\n";
     out_ += "t_ns,event,a0,a1,a2,a3\n";
   }
-  ~Replay() { wf_text_destroy(text_); }
-  Replay(const Replay&) = delete;
-  Replay& operator=(const Replay&) = delete;
 
   void process(const Row& r) {
-    const long long t = r.t();
+    t_ = r.t();
     const std::string& kind = r.f[1];
-    skip_kotlin_states();
-    if (kind == "ROT") {
-      if (screen_ == Screen::Done) return;
-      while (next_is(t, {"AIM", "ORI"})) {
-        const Row& g = gestures_[cursor_++];
-        if (g.f[1] == "AIM") hi_ = std::stoi(g.f[3]);
-        copy(g);
-      }
-    } else if (kind == "ACC") {
-      if (screen_ == Screen::Done) return;
-      while (next_is(t, {"SELECT", "DELETE", "STATE"})) {
-        const Row& g = gestures_[cursor_++];
-        if (g.f[1] == "STATE") continue;  // ours is computed below
-        copy(g);
-        if (g.f[1] == "SELECT") {
-          wf_text_select(text_, hi_, t);
-        } else {
-          wf_text_delete_word(text_, t);
-        }
-        emit_state_if_changed(t);
+    if (kotlin_) skip_kotlin_states();
+    if (kind == "ROT" || kind == "ACC") {
+      if (screen_ == Screen::Done) return;  // LONG_PRESS stopped the sensors
+      if (kotlin_) {
+        copy_kotlin(kind == "ROT");
+      } else if (kind == "ROT") {
+        rotation(r);
+      } else {
+        acceleration(r);
       }
     } else if (kind == "UI") {
-      ui(t, r.f[2], r.f[3]);
-    } else if (kind != "NOTE") {
-      // Unknown kinds are allowed by the spec and ignored.
+      ui(r.f[2], r.f[3]);
     }
+    // NOTE and unknown kinds are ignored (allowed by the spec).
   }
 
   std::string finish() {
-    skip_kotlin_states();
-    if (cursor_ < gestures_.size() && gestures_[cursor_].f[1] == "SUMMARY") ++cursor_;
-    if (cursor_ != gestures_.size()) {
-      throw std::runtime_error("gesture row at expected line " + std::to_string(gestures_[cursor_].line) +
-                               " was never consumed (trace and expected file out of step)");
+    if (kotlin_) {
+      skip_kotlin_states();
+      if (cursor_ < kotlin_->size() && (*kotlin_)[cursor_].f[1] == "SUMMARY") ++cursor_;
+      if (cursor_ != kotlin_->size()) {
+        throw std::runtime_error("Kotlin row at line " + std::to_string((*kotlin_)[cursor_].line) +
+                                 " was never consumed (trace and expected file out of step)");
+      }
     }
     const auto& s = last_.stats;
     const std::string start = s.start_ms >= 0 ? std::to_string(s.start_ms) : "";
     const std::string end = s.end_ms >= 0 ? std::to_string(s.end_ms) : "";
-    row(last_t_, "SUMMARY", {std::to_string(s.selects), std::to_string(s.deletes),
-                             std::to_string(s.commits), start + "-" + end});
+    row("SUMMARY", {std::to_string(s.selects), std::to_string(s.deletes), std::to_string(s.commits),
+                    start + "-" + end});
     return out_;
   }
 
-  void set_last_t(long long t) { last_t_ = t; }
-
  private:
-  void ui(long long t, const std::string& action, const std::string& arg) {
-    if (action == "CALIBRATE") {
-      if (screen_ == Screen::Calibration) screen_ = Screen::Typing;
-      return;  // calibration itself belongs to the gesture engine (step 1.5)
-    }
-    if (screen_ != Screen::Typing) return;
-    if (action == "TAP") {
-      wf_text_commit(text_, t);
-    } else if (action == "CROWN") {
-      wf_text_cycle(text_, std::stoi(arg) > 0 ? 1 : -1);
-    } else if (action == "LONG_PRESS") {
-      wf_text_finish(text_, t);
-      screen_ = Screen::Done;
-    }
-    emit_state_if_changed(t);
+  // ---- full mode: C++ gesture engine -----------------------------------
+  void rotation(const Row& r) {
+    wf_event ev[WF_MAX_EVENTS_PER_SAMPLE];
+    const int n = wf_gesture_feed_rotation(gesture_.get(), t_, to_float(r, 2), to_float(r, 3),
+                                           to_float(r, 4), to_float(r, 5), ev, WF_MAX_EVENTS_PER_SAMPLE);
+    handle(ev, n);
+    wf_orientation o;
+    wf_gesture_orientation(gesture_.get(), &o);
+    row("ORI", {fmt(o.pitch), fmt(o.roll), fmt(o.pitch_smoothed), fmt(o.roll_smoothed)});
   }
 
-  bool next_is(long long t, std::initializer_list<const char*> events) const {
-    if (cursor_ >= gestures_.size() || gestures_[cursor_].t() != t) return false;
-    for (const char* e : events) {
-      if (gestures_[cursor_].f[1] == e) return true;
+  void acceleration(const Row& r) {
+    wf_event ev[WF_MAX_EVENTS_PER_SAMPLE];
+    const int n = wf_gesture_feed_accel(gesture_.get(), t_, to_float(r, 2), to_float(r, 3),
+                                        to_float(r, 4), ev, WF_MAX_EVENTS_PER_SAMPLE);
+    handle(ev, n);
+  }
+
+  void handle(const wf_event* ev, int n) {
+    if (n < 0) throw std::runtime_error("feed failed with status " + std::to_string(n));
+    for (int i = 0; i < n; ++i) {
+      switch (ev[i].type) {
+        case WF_EVT_AIM:
+          hi_ = ev[i].dir;  // the app highlights the aimed group
+          row("AIM", {dir_name(ev[i].dir), std::to_string(ev[i].dir)});
+          break;
+        case WF_EVT_SELECT:
+          row("SELECT", {});
+          wf_text_select(text_.get(), hi_, t_);
+          emit_state_if_changed();
+          break;
+        case WF_EVT_DELETE:
+          row("DELETE", {});
+          wf_text_delete_word(text_.get(), t_);
+          emit_state_if_changed();
+          break;
+        default:
+          throw std::runtime_error("unknown event type " + std::to_string(ev[i].type));
+      }
     }
-    return false;
+  }
+
+  // ---- text-only mode: gesture rows from the Kotlin file ---------------
+  void copy_kotlin(bool rotation_row) {
+    auto& k = *kotlin_;
+    while (cursor_ < k.size() && k[cursor_].t() == t_) {
+      const Row& g = k[cursor_];
+      const std::string& e = g.f[1];
+      if (rotation_row && e != "AIM" && e != "ORI") break;
+      if (!rotation_row && e != "SELECT" && e != "DELETE" && e != "STATE") break;
+      ++cursor_;
+      if (e == "STATE") continue;  // ours is computed instead
+      for (size_t i = 0; i < g.f.size(); ++i) out_ += (i ? "," : "") + g.f[i];
+      out_ += '\n';
+      if (e == "AIM") hi_ = std::stoi(g.f[3]);
+      if (e == "SELECT") { wf_text_select(text_.get(), hi_, t_); emit_state_if_changed(); }
+      if (e == "DELETE") { wf_text_delete_word(text_.get(), t_); emit_state_if_changed(); }
+    }
   }
 
   void skip_kotlin_states() {
-    while (cursor_ < gestures_.size() && gestures_[cursor_].f[1] == "STATE") ++cursor_;
+    while (cursor_ < kotlin_->size() && (*kotlin_)[cursor_].f[1] == "STATE") ++cursor_;
   }
 
-  void copy(const Row& g) {
-    for (size_t i = 0; i < g.f.size(); ++i) out_ += (i ? "," : "") + g.f[i];
-    out_ += '\n';
+  // ---- shared -----------------------------------------------------------
+  void ui(const std::string& action, const std::string& arg) {
+    if (action == "CALIBRATE") {
+      if (screen_ == Screen::Done) return;
+      wf_gesture_calibrate(gesture_.get());  // also a plain recalibration while typing
+      if (screen_ == Screen::Calibration) screen_ = Screen::Typing;
+      return;
+    }
+    if (screen_ != Screen::Typing) return;
+    if (action == "TAP") {
+      wf_text_commit(text_.get(), t_);
+    } else if (action == "CROWN") {
+      wf_text_cycle(text_.get(), std::stoi(arg) > 0 ? 1 : -1);
+    } else if (action == "LONG_PRESS") {
+      wf_text_finish(text_.get(), t_);
+      screen_ = Screen::Done;
+    }
+    emit_state_if_changed();
   }
 
-  void row(long long t, const char* event, std::vector<std::string> args) {
-    out_ += std::to_string(t) + "," + event;
+  void row(const char* event, std::vector<std::string> args) {
+    out_ += std::to_string(t_) + "," + event;
     args.resize(4);
     for (const auto& a : args) out_ += "," + a;
     out_ += '\n';
   }
 
-  void emit_state_if_changed(long long t) {
-    Snapshot now = snapshot(text_);
+  void emit_state_if_changed() {
+    Snapshot now = snapshot(text_.get());
     if (now == last_) return;
     last_ = std::move(now);
     std::string cands;
     for (size_t i = 0; i < last_.candidates.size(); ++i) cands += (i ? "|" : "") + last_.candidates[i];
-    row(t, "STATE", {last_.typed, last_.code, cands, std::to_string(last_.selected)});
+    row("STATE", {last_.typed, last_.code, cands, std::to_string(last_.selected)});
   }
 
-  std::vector<Row> gestures_;
+  std::optional<std::vector<Row>> kotlin_;
   size_t cursor_ = 0;
-  wf_text* text_;
+  std::unique_ptr<wf_gesture, void (*)(wf_gesture*)> gesture_;
+  std::unique_ptr<wf_text, void (*)(wf_text*)> text_;
   Snapshot last_;
   Screen screen_ = Screen::Calibration;
-  wf_direction hi_ = WF_DIR_UP;  // v0: the ring starts highlighting UP before any aim
-  long long last_t_ = 0;
+  wf_direction hi_ = WF_DIR_UP;  // v0: the ring highlights UP before any aim
+  long long t_ = 0;
   std::string out_;
 };
 
@@ -191,17 +262,17 @@ std::string basename(const std::string& path) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 5 || std::string(argv[3]) != "--gestures-from") {
-    std::cerr << "usage: wf_replay <in.trace.csv> <out.csv> --gestures-from <kotlin.expected.csv>\n";
+  const bool text_only = argc == 5 && std::string(argv[3]) == "--gestures-from";
+  if (argc != 3 && !text_only) {
+    std::cerr << "usage: wf_replay <in.trace.csv> <out.csv> [--gestures-from <kotlin.expected.csv>]\n";
     return 2;
   }
   try {
     const auto trace = wfreplay::read_trace(argv[1]);
-    Replay replay(wfreplay::read_expected(argv[4]), basename(argv[1]));
-    for (const auto& r : trace) {
-      replay.set_last_t(r.t());
-      replay.process(r);
-    }
+    std::optional<std::vector<Row>> kotlin;
+    if (text_only) kotlin = wfreplay::read_expected(argv[4]);
+    Replay replay(std::move(kotlin), basename(argv[1]));
+    for (const auto& r : trace) replay.process(r);
     const std::string out = replay.finish();
     std::FILE* f = std::fopen(argv[2], "wb");
     if (f == nullptr || std::fwrite(out.data(), 1, out.size(), f) != out.size() || std::fclose(f) != 0) {

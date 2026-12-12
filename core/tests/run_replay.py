@@ -2,7 +2,10 @@
 output with the Kotlin reference's expected file using the shared comparator
 (tools/expected/compare_expected.py), so C++ and Kotlin follow one set of rules.
 
-    run_replay.py --replay PATH --trace X.trace.csv --expected X.expected.csv
+    run_replay.py --replay PATH --trace X.trace.csv --expected X.expected.csv [--mode full|text]
+
+full: C++ computes every row (gesture + text engines).
+text: gesture rows are taken from the Kotlin file; only the text engine is tested.
 """
 
 import argparse
@@ -21,11 +24,14 @@ def main() -> int:
     ap.add_argument("--replay", required=True)
     ap.add_argument("--trace", required=True)
     ap.add_argument("--expected", required=True)
+    ap.add_argument("--mode", choices=("full", "text"), default="full")
     args = ap.parse_args()
 
     with tempfile.TemporaryDirectory() as tmp:
         actual = os.path.join(tmp, "actual.csv")
-        cmd = [args.replay, args.trace, actual, "--gestures-from", args.expected]
+        cmd = [args.replay, args.trace, actual]
+        if args.mode == "text":
+            cmd += ["--gestures-from", args.expected]
         proc = subprocess.run(cmd, capture_output=True, text=True)
         if proc.returncode != 0:
             print(f"wf_replay failed ({proc.returncode}):\n{proc.stderr}", file=sys.stderr)
@@ -38,7 +44,7 @@ def main() -> int:
         for p in problems:
             print(p, file=sys.stderr)
         if not problems:
-            print(f"OK: {os.path.basename(args.trace)} matches the Kotlin reference")
+            print(f"OK ({args.mode}): {os.path.basename(args.trace)} matches the Kotlin reference")
         return 1 if problems else 0
 
 

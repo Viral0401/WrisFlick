@@ -44,9 +44,14 @@ if(Python3_FOUND)
     get_filename_component(name "${trace}" NAME)
     string(REPLACE ".trace.csv" "" name "${name}")
     string(REPLACE ".trace.csv" ".expected.csv" expected "${trace}")
+    # Full replay: every row computed by the C++ core.
+    add_test(NAME Replay.${name}
+      COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_replay.py
+              --replay $<TARGET_FILE:wf_replay> --trace ${trace} --expected ${expected} --mode full)
+    # Text engine alone (gesture rows from Kotlin): pins a failure to one engine.
     add_test(NAME TextReplay.${name}
       COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_replay.py
-              --replay $<TARGET_FILE:wf_replay> --trace ${trace} --expected ${expected})
+              --replay $<TARGET_FILE:wf_replay> --trace ${trace} --expected ${expected} --mode text)
   endforeach()
 else()
   message(WARNING "Python 3 not found: replay tests are skipped")
