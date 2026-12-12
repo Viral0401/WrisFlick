@@ -1,0 +1,108 @@
+#include "gesture_engine.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+#include "orientation.hpp"
+
+namespace wrisflick {
+namespace {
+
+wf_event make_event(wf_event_type type, int64_t t_ns, wf_direction dir = WF_DIR_NONE) {
+  wf_event e;
+  e.type = type;
+  e.dir = dir;
+  e.t_ns = t_ns;
+  return e;
+}
+
+}  // namespace
+
+void GestureEngine::calibrate() {
+  base_pitch_ = ori_.pitch_smoothed;
+  base_roll_ = ori_.roll_smoothed;
+}
+
+size_t GestureEngine::on_rotation(int64_t t_ns, float qx, float qy, float qz, float qw,
+                                  wf_event* out) {
+  const PitchRoll raw = pitch_roll_from_quaternion(qx, qy, qz, qw);
+  ori_.pitch = raw.pitch;
+  ori_.roll = raw.roll;
+
+  // Exponential moving average; Kotlin: s += ALPHA * (raw - s)
+  if (!orient_init_) {
+    ori_.pitch_smoothed = raw.pitch;
+    ori_.roll_smoothed = raw.roll;
+    orient_init_ = true;
+  } else {
+    ori_.pitch_smoothed += cfg_.orient_alpha * (raw.pitch - ori_.pitch_smoothed);
+    ori_.roll_smoothed += cfg_.orient_alpha * (raw.roll - ori_.roll_smoothed);
+  }
+
+  const float d_pitch = ori_.pitch_smoothed - base_pitch_;
+  const float d_roll = ori_.roll_smoothed - base_roll_;
+
+  // Small movement: keep the current aim (dead zone).
+  if (std::fabs(d_pitch) < cfg_.aim_dead_zone && std::fabs(d_roll) < cfg_.aim_dead_zone) return 0;
+
+  wf_direction next = last_aim_;
+  if (std::fabs(d_pitch) >= std::fabs(d_roll)) {  // vertical bend dominates
+    if (d_pitch <= -cfg_.aim_thresh_pitch) {
+      next = WF_DIR_UP;  // wrist extension
+    } else if (d_pitch >= cfg_.aim_thresh_pitch) {
+      next = WF_DIR_DOWN;  // wrist flexion
+    }
+  } else {  // horizontal bend dominates
+    if (d_roll >= cfg_.aim_thresh_roll) {
+      next = WF_DIR_RIGHT;
+    } else if (d_roll <= -cfg_.aim_thresh_roll) {
+      next = WF_DIR_LEFT;
+    }
+  }
+
+  if (next == last_aim_) return 0;
+  last_aim_ = next;
+  out[0] = make_event(WF_EVT_AIM, t_ns, next);
+  return 1;
+}
+
+size_t GestureEngine::on_accel(int64_t t_ns, float ax, float ay, float az, wf_event* out) {
+  size_t n = 0;
+  // Kotlin's sqrt(Float) widens to double, takes the root, narrows to float;
+  // the sum of squares is evaluated in float, left to right.
+  const float sum = ax * ax + ay * ay + az * az;
+  const float a_mag = static_cast<float>(std::sqrt(static_cast<double>(sum)));
+
+  // --- Clench: a quick, strong bump ---
+  if (!in_clench_window_ && t_ns >= clench_cooldown_until_ && a_mag > cfg_.clench_open) {
+    in_clench_window_ = true;
+    clench_start_ns_ = t_ns;
+    clench_peak_ = a_mag;
+  } else if (in_clench_window_) {
+    clench_peak_ = std::max(clench_peak_, a_mag);
+    const int64_t elapsed = t_ns - clench_start_ns_;
+    const bool end_window = elapsed > cfg_.clench_window_ns || a_mag < cfg_.clench_close;
+    if (end_window) {
+      if (clench_peak_ >= cfg_.clench_peak) {
+        out[n++] = make_event(WF_EVT_SELECT, t_ns);
+        clench_cooldown_until_ = t_ns + cfg_.clench_cooldown_ns;
+      }
+      in_clench_window_ = false;
+      clench_peak_ = 0.f;
+    }
+  }
+
+  // --- Shake: stronger, repeated movement (v0: also opens clench windows) ---
+  if (a_mag > cfg_.shake_thresh) {
+    shake_energy_ += (a_mag - cfg_.shake_thresh);
+    if (shake_energy_ > cfg_.shake_energy) {
+      out[n++] = make_event(WF_EVT_DELETE, t_ns);
+      shake_energy_ = 0.f;
+    }
+  } else {
+    shake_energy_ *= cfg_.shake_decay;
+  }
+  return n;
+}
+
+}  // namespace wrisflick

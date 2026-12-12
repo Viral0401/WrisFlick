@@ -13,6 +13,7 @@ add_executable(wrisflick_tests
   decoder_table_test.cpp
   text_engine_test.cpp
   orientation_test.cpp
+  gesture_engine_test.cpp
 )
 target_link_libraries(wrisflick_tests PRIVATE wrisflick GTest::gtest_main wf_build_options)
 # White-box tests of internal classes (decoder, engines) use the private headers.

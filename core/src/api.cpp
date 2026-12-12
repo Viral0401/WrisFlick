@@ -1,8 +1,8 @@
 // C API entry points. Each function is a thin shim: check arguments, call
 // the engine, and make sure no C++ exception escapes into C, JNI or Swift.
 //
-// Status: the text engine is ported (step 1.4). The gesture engine is not yet:
-// feeding samples produces no events until step 1.5.
+// Both engines are ports of the Kotlin prototype (steps 1.4-1.5), verified
+// against its outputs with replay traces.
 #include "wrisflick/wrisflick.h"
 
 #include <cstring>
@@ -10,11 +10,12 @@
 #include <string>
 #include <vector>
 
+#include "gesture_engine.hpp"
 #include "text_engine.hpp"
 
 struct wf_gesture {
-  wf_gesture_config cfg;
-  wf_orientation orientation{};
+  explicit wf_gesture(const wf_gesture_config& cfg) : engine(cfg) {}
+  wrisflick::GestureEngine engine;
 };
 
 struct wf_text {
@@ -97,39 +98,37 @@ void wf_gesture_config_default(wf_gesture_config* out) {
 }
 
 wf_gesture* wf_gesture_create(const wf_gesture_config* cfg) {
-  auto* g = new (std::nothrow) wf_gesture{};
-  if (g == nullptr) return nullptr;
+  wf_gesture_config c;
   if (cfg != nullptr) {
-    g->cfg = *cfg;
+    c = *cfg;
   } else {
-    wf_gesture_config_default(&g->cfg);
+    wf_gesture_config_default(&c);
   }
-  return g;
+  return new (std::nothrow) wf_gesture(c);
 }
 
 void wf_gesture_destroy(wf_gesture* g) { delete g; }
 
-void wf_gesture_calibrate(wf_gesture* /*g*/) {
-  // Ported in step 1.5.
+void wf_gesture_calibrate(wf_gesture* g) {
+  if (g != nullptr) g->engine.calibrate();
 }
 
-int wf_gesture_feed_rotation(wf_gesture* g, int64_t /*t_ns*/,
-                             float /*qx*/, float /*qy*/, float /*qz*/, float /*qw*/,
+// The gesture engine never allocates or throws, so no try/catch is needed here.
+int wf_gesture_feed_rotation(wf_gesture* g, int64_t t_ns, float qx, float qy, float qz, float qw,
                              wf_event* out, size_t cap) {
   if (g == nullptr || !can_take_events(out, cap)) return WF_ERR_INVALID_ARG;
-  return 0;  // Ported in step 1.5.
+  return static_cast<int>(g->engine.on_rotation(t_ns, qx, qy, qz, qw, out));
 }
 
-int wf_gesture_feed_accel(wf_gesture* g, int64_t /*t_ns*/,
-                          float /*ax*/, float /*ay*/, float /*az*/,
+int wf_gesture_feed_accel(wf_gesture* g, int64_t t_ns, float ax, float ay, float az,
                           wf_event* out, size_t cap) {
   if (g == nullptr || !can_take_events(out, cap)) return WF_ERR_INVALID_ARG;
-  return 0;  // Ported in step 1.5.
+  return static_cast<int>(g->engine.on_accel(t_ns, ax, ay, az, out));
 }
 
 int wf_gesture_orientation(const wf_gesture* g, wf_orientation* out) {
   if (g == nullptr || out == nullptr) return WF_ERR_INVALID_ARG;
-  *out = g->orientation;
+  *out = g->engine.orientation();
   return WF_OK;
 }
 

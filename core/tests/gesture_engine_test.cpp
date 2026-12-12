@@ -1,0 +1,162 @@
+// Gesture engine behavior through the public C API. These pin v0 (the
+// Kotlin prototype's) behavior, quirks included; the replay tests compare
+// against the Kotlin reference on whole traces.
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <vector>
+
+#include "wrisflick/wrisflick.h"
+
+namespace {
+
+constexpr double kDeg = 3.14159265358979323846 / 180.0;
+constexpr int64_t kMs = 1000000;
+constexpr float kG = 9.80665f;
+
+class Gestures : public ::testing::Test {
+ protected:
+  void SetUp() override { g = wf_gesture_create(nullptr); ASSERT_NE(g, nullptr); }
+  void TearDown() override { wf_gesture_destroy(g); }
+
+  // Pitch/roll pose as a quaternion: rotation about X gives pitch = -angle,
+  // rotation about Y gives roll = +angle (see orientation_test.cpp).
+  std::vector<wf_event> pose(double pitch_deg, double roll_deg, int samples = 30) {
+    const double ax = -pitch_deg * kDeg, ay = roll_deg * kDeg;
+    // Compose X then Y rotations (small angles; order doesn't matter here).
+    const double cx = std::cos(ax / 2), sx = std::sin(ax / 2), cy = std::cos(ay / 2), sy = std::sin(ay / 2);
+    const float qx = static_cast<float>(sx * cy), qy = static_cast<float>(cx * sy);
+    const float qz = static_cast<float>(-sx * sy), qw = static_cast<float>(cx * cy);
+    std::vector<wf_event> all;
+    for (int i = 0; i < samples; ++i) {
+      t += 10 * kMs;
+      wf_event ev[WF_MAX_EVENTS_PER_SAMPLE];
+      const int n = wf_gesture_feed_rotation(g, t, qx, qy, qz, qw, ev, WF_MAX_EVENTS_PER_SAMPLE);
+      EXPECT_GE(n, 0);
+      all.insert(all.end(), ev, ev + n);
+    }
+    return all;
+  }
+
+  // Accelerometer samples of the given magnitudes along +Z, 20 ms apart.
+  std::vector<wf_event> accel(std::initializer_list<float> mags) {
+    std::vector<wf_event> all;
+    for (float m : mags) {
+      t += 20 * kMs;
+      wf_event ev[WF_MAX_EVENTS_PER_SAMPLE];
+      const int n = wf_gesture_feed_accel(g, t, 0.f, 0.f, m, ev, WF_MAX_EVENTS_PER_SAMPLE);
+      EXPECT_GE(n, 0);
+      all.insert(all.end(), ev, ev + n);
+    }
+    return all;
+  }
+
+  static int count(const std::vector<wf_event>& ev, wf_event_type type) {
+    int c = 0;
+    for (const auto& e : ev) c += e.type == type;
+    return c;
+  }
+
+  wf_gesture* g = nullptr;
+  int64_t t = 0;
+};
+
+}  // namespace
+
+TEST_F(Gestures, StillWristProducesNoEvents) {
+  EXPECT_TRUE(pose(0, 0).empty());
+  wf_gesture_calibrate(g);
+  EXPECT_TRUE(pose(2, -2).empty());  // inside the 3.4 degree dead zone
+  EXPECT_TRUE(accel({kG, kG, kG}).empty());
+}
+
+TEST_F(Gestures, TiltPastThresholdAimsOnceInEachDirection) {
+  pose(0, 0);
+  wf_gesture_calibrate(g);
+  const struct { double p, r; wf_direction dir; } cases[] = {
+      {-10, 0, WF_DIR_UP}, {0, 10, WF_DIR_RIGHT}, {10, 0, WF_DIR_DOWN}, {0, -10, WF_DIR_LEFT}};
+  for (const auto& c : cases) {
+    const auto ev = pose(c.p, c.r);
+    ASSERT_EQ(ev.size(), 1u) << "pitch " << c.p << " roll " << c.r;
+    EXPECT_EQ(ev[0].type, WF_EVT_AIM);
+    EXPECT_EQ(ev[0].dir, c.dir);
+  }
+}
+
+TEST_F(Gestures, AimIsStickyInHysteresisBandAndDeadZone) {
+  pose(0, 0);
+  wf_gesture_calibrate(g);
+  ASSERT_EQ(pose(-10, 0).size(), 1u);  // UP
+  EXPECT_TRUE(pose(0, 0).empty());     // back to neutral: still UP (no event)
+  EXPECT_TRUE(pose(0, 5.5).empty());   // past dead zone, below threshold: still UP
+}
+
+TEST_F(Gestures, LargerAxisWins) {
+  pose(0, 0);
+  wf_gesture_calibrate(g);
+  const auto ev = pose(-9, 8);
+  ASSERT_EQ(ev.size(), 1u);
+  EXPECT_EQ(ev[0].dir, WF_DIR_UP);
+}
+
+TEST_F(Gestures, CalibrateMovesNeutral) {
+  pose(-10, 0);  // first sample initialises the filter
+  wf_gesture_calibrate(g);
+  EXPECT_TRUE(pose(-10, 0).empty());  // tilted pose is now neutral
+  const auto ev = pose(0, 0);         // relative +10 degrees of pitch
+  ASSERT_EQ(ev.size(), 1u);
+  EXPECT_EQ(ev[0].dir, WF_DIR_DOWN);
+}
+
+TEST_F(Gestures, OrientationReportsRawAndSmoothed) {
+  pose(0, 0, 1);
+  pose(-10, 0, 1);  // one sample: smoothed moves 25% of the way
+  wf_orientation o;
+  ASSERT_EQ(wf_gesture_orientation(g, &o), WF_OK);
+  EXPECT_NEAR(o.pitch, -10 * kDeg, 1e-6);
+  EXPECT_NEAR(o.pitch_smoothed, 0.25 * (-10 * kDeg), 1e-6);
+}
+
+TEST_F(Gestures, ClenchSelectsWhenWindowClosesThenCoolsDown) {
+  auto ev = accel({kG, 15.f, 7.5f});  // open > 10, peak >= 14, close < 9
+  ASSERT_EQ(count(ev, WF_EVT_SELECT), 1);
+  EXPECT_EQ(ev.back().t_ns, t);  // fires on the closing sample
+  ev = accel({15.f, 7.5f});        // 40 ms later: inside the 300 ms cooldown
+  EXPECT_EQ(count(ev, WF_EVT_SELECT), 0);
+  accel({kG, kG, kG, kG, kG, kG, kG, kG, kG, kG, kG, kG});  // let the cooldown pass
+  ev = accel({15.f, 7.5f});
+  EXPECT_EQ(count(ev, WF_EVT_SELECT), 1);
+}
+
+TEST_F(Gestures, WeakBumpDoesNotSelect) {
+  EXPECT_EQ(count(accel({kG, 12.f, 7.5f}), WF_EVT_SELECT), 0);
+}
+
+TEST_F(Gestures, ClenchWindowAlsoClosesAfter150ms) {
+  // Stays high: the window times out (elapsed > 150 ms) and still fires.
+  const auto ev = accel({15.f, 15.f, 15.f, 15.f, 15.f, 15.f, 15.f, 15.f, 15.f, 15.f});
+  EXPECT_EQ(count(ev, WF_EVT_SELECT), 1);
+}
+
+// v0 bug (fixed in the bug-fix step): a shake also counts as a clench, and
+// shake has no cooldown, so one shake deletes repeatedly and adds stray selects.
+TEST_F(Gestures, ShakeDeletesRepeatedlyAndAlsoSelects_v0) {
+  // 25 m/s^2 adds 9 to the energy per sample; > 18 fires on every third sample.
+  const auto ev = accel({25.f, 25.f, 25.f, 25.f, 25.f, 25.f, 7.5f});
+  EXPECT_EQ(count(ev, WF_EVT_DELETE), 2);
+  EXPECT_EQ(count(ev, WF_EVT_SELECT), 1);
+}
+
+TEST_F(Gestures, CustomConfigIsUsed) {
+  wf_gesture_config c;
+  wf_gesture_config_default(&c);
+  c.aim_thresh_pitch = 0.3f;  // about 17 degrees
+  wf_gesture* strict = wf_gesture_create(&c);
+  std::swap(g, strict);
+  pose(0, 0);
+  wf_gesture_calibrate(g);
+  EXPECT_TRUE(pose(-10, 0).empty());  // 10 degrees no longer enough
+  EXPECT_EQ(pose(-20, 0).size(), 1u);
+  std::swap(g, strict);
+  wf_gesture_destroy(strict);
+}
