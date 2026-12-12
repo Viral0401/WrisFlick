@@ -13,7 +13,9 @@ add_executable(wrisflick_tests
 target_link_libraries(wrisflick_tests PRIVATE wrisflick GTest::gtest_main wf_build_options)
 
 include(GoogleTest)
-gtest_discover_tests(wrisflick_tests)
+# List tests when ctest runs, not at build time: a broken test runtime (e.g. a
+# sanitizer that fails to start) then fails the test step instead of the build.
+gtest_discover_tests(wrisflick_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 30)
 
 # A C program using the header: proves the API is valid C and links from C.
 add_executable(wrisflick_c_api_check c_api_check.c)
