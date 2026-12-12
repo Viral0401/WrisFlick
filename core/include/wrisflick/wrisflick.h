@@ -207,6 +207,9 @@ size_t wf_text_code(const wf_text* t, char* buf, size_t cap);
 /** First-letter expansion of the word in progress, e.g. "GAGGM". */
 size_t wf_text_raw(const wf_text* t, char* buf, size_t cap);
 
+/** Word to display for the word in progress: the selected candidate, else the raw expansion. */
+size_t wf_text_predicted(const wf_text* t, char* buf, size_t cap);
+
 /** Number of candidate words for the word in progress. */
 size_t wf_text_candidate_count(const wf_text* t);
 

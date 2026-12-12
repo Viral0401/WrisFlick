@@ -1,9 +1,8 @@
 // C API entry points. Each function is a thin shim: check arguments, call
 // the engine, and make sure no C++ exception escapes into C, JNI or Swift.
 //
-// Step 1.3 status: the API contract (handles, defaults, NULL safety,
-// buffers) is real; the behavior is not ported yet. Feeding samples produces no
-// events (step 1.5) and text actions don't change the state (step 1.4).
+// Status: the text engine is ported (step 1.4). The gesture engine is not yet:
+// feeding samples produces no events until step 1.5.
 #include "wrisflick/wrisflick.h"
 
 #include <cstring>
@@ -11,17 +10,15 @@
 #include <string>
 #include <vector>
 
+#include "text_engine.hpp"
+
 struct wf_gesture {
   wf_gesture_config cfg;
   wf_orientation orientation{};
 };
 
 struct wf_text {
-  std::string committed;
-  std::string code;
-  std::vector<std::string> candidates;
-  size_t selected = 0;
-  wf_text_stats stats{0, 0, 0, -1, -1};
+  wrisflick::TextEngine engine;
 };
 
 namespace {
@@ -37,8 +34,32 @@ size_t copy_out(const std::string& s, char* buf, size_t cap) {
   return s.size();
 }
 
+bool valid_group(wf_direction dir) { return dir >= WF_DIR_UP && dir <= WF_DIR_LEFT; }
+
+// Run an engine action; nothing may throw across the C boundary. On an
+// exception (only possible from allocation) the state is left as it was.
+template <typename F>
+void guarded(wf_text* t, F&& action) {
+  if (t == nullptr) return;
+  try {
+    action(t->engine);
+  } catch (...) {
+  }
+}
+
 bool can_take_events(const wf_event* out, size_t cap) {
   return out != nullptr && cap >= WF_MAX_EVENTS_PER_SAMPLE;
+}
+
+// Getters that build a string can in theory fail to allocate; report "" then.
+template <typename F>
+size_t copy_string(const wf_text* t, char* buf, size_t cap, F&& get) {
+  if (t == nullptr) return copy_out(std::string(), buf, cap);
+  try {
+    return copy_out(get(t->engine), buf, cap);
+  } catch (...) {
+    return copy_out(std::string(), buf, cap);
+  }
 }
 
 }  // namespace
@@ -124,42 +145,65 @@ wf_text* wf_text_create(void) {
 
 void wf_text_destroy(wf_text* t) { delete t; }
 
-// Actions are ported in step 1.4.
-void wf_text_select(wf_text* /*t*/, wf_direction /*dir*/, int64_t /*t_ns*/) {}
-void wf_text_delete_word(wf_text* /*t*/, int64_t /*t_ns*/) {}
-void wf_text_cycle(wf_text* /*t*/, int /*delta*/) {}
-void wf_text_commit(wf_text* /*t*/, int64_t /*t_ns*/) {}
-void wf_text_finish(wf_text* /*t*/, int64_t /*t_ns*/) {}
+void wf_text_select(wf_text* t, wf_direction dir, int64_t t_ns) {
+  if (!valid_group(dir)) return;
+  guarded(t, [&](wrisflick::TextEngine& e) { e.select(dir, wrisflick::ms_from_ns(t_ns)); });
+}
+
+void wf_text_delete_word(wf_text* t, int64_t t_ns) {
+  guarded(t, [&](wrisflick::TextEngine& e) { e.delete_word(wrisflick::ms_from_ns(t_ns)); });
+}
+
+void wf_text_cycle(wf_text* t, int delta) {
+  guarded(t, [&](wrisflick::TextEngine& e) { e.cycle(delta); });
+}
+
+void wf_text_commit(wf_text* t, int64_t t_ns) {
+  guarded(t, [&](wrisflick::TextEngine& e) { e.commit(wrisflick::ms_from_ns(t_ns)); });
+}
+
+void wf_text_finish(wf_text* t, int64_t t_ns) {
+  guarded(t, [&](wrisflick::TextEngine& e) { e.finish(wrisflick::ms_from_ns(t_ns)); });
+}
 
 size_t wf_text_committed(const wf_text* t, char* buf, size_t cap) {
-  return copy_out(t != nullptr ? t->committed : std::string(), buf, cap);
+  return copy_string(t, buf, cap, [](const wrisflick::TextEngine& e) { return e.state().typed; });
 }
 
 size_t wf_text_code(const wf_text* t, char* buf, size_t cap) {
-  return copy_out(t != nullptr ? t->code : std::string(), buf, cap);
+  return copy_string(t, buf, cap, [](const wrisflick::TextEngine& e) { return e.state().code; });
 }
 
-size_t wf_text_raw(const wf_text* /*t*/, char* buf, size_t cap) {
-  return copy_out(std::string(), buf, cap);  // Ported in step 1.4.
+size_t wf_text_raw(const wf_text* t, char* buf, size_t cap) {
+  return copy_string(t, buf, cap, [](const wrisflick::TextEngine& e) { return e.raw(); });
+}
+
+size_t wf_text_predicted(const wf_text* t, char* buf, size_t cap) {
+  return copy_string(t, buf, cap, [](const wrisflick::TextEngine& e) { return e.predicted(); });
 }
 
 size_t wf_text_candidate_count(const wf_text* t) {
-  return t != nullptr ? t->candidates.size() : 0;
+  return t != nullptr ? t->engine.state().candidates.size() : 0;
 }
 
 size_t wf_text_candidate(const wf_text* t, size_t i, char* buf, size_t cap) {
-  if (t == nullptr || i >= t->candidates.size()) return copy_out(std::string(), buf, cap);
-  return copy_out(t->candidates[i], buf, cap);
+  if (t == nullptr || i >= t->engine.state().candidates.size()) return copy_out(std::string(), buf, cap);
+  return copy_out(t->engine.state().candidates[i], buf, cap);
 }
 
-size_t wf_text_selected(const wf_text* t) { return t != nullptr ? t->selected : 0; }
+size_t wf_text_selected(const wf_text* t) { return t != nullptr ? t->engine.state().selected : 0; }
 
 int wf_text_get_stats(const wf_text* t, wf_text_stats* out) {
   if (t == nullptr || out == nullptr) return WF_ERR_INVALID_ARG;
-  *out = t->stats;
+  const auto& s = t->engine.state();
+  out->selects = s.selects;
+  out->deletes = s.deletes;
+  out->commits = s.commits;
+  out->start_ms = s.start_ms.value_or(-1);
+  out->end_ms = s.end_ms.value_or(-1);
   return WF_OK;
 }
 
-double wf_text_wpm(const wf_text* /*t*/) { return 0.0; }  // Ported in step 1.4.
+double wf_text_wpm(const wf_text* t) { return t != nullptr ? t->engine.wpm() : 0.0; }
 
 }  // extern "C"
