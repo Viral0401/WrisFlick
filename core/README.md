@@ -16,7 +16,9 @@ Android uses it through JNI; watchOS through Swift's C interop.
 |---|---|
 | 1.3 API, build, tests, CI | done |
 | 1.4 Text engine port | done: matches Kotlin on all 21,844 decoder codes and all 8 traces |
-| 1.5 Gesture engine port | next; feeding samples produces no events until then |
+| 1.5 Gesture engine port | done: all 8 traces match end to end; all 20,432 angle values bit-identical to Kotlin |
+
+Next: bug fixes against a frozen v0 baseline. See [docs/roadmap.md](../docs/roadmap.md).
 
 ## Build and test
 
@@ -35,13 +37,13 @@ cmake --preset dev && cmake --build --preset dev && ctest --preset dev
 
 ## Replay tests
 
-`wf_replay` runs a trace through the public C API and writes the
-expected-file format; `ctest` runs it on every trace in
+`wf_replay` runs a trace through the public C API (gesture engine → text
+engine) and writes the expected-file format; `ctest` runs it on every trace in
 [`testdata/traces`](../testdata/traces/README.md) and compares the result with
 the Kotlin reference using `tools/expected/compare_expected.py`.
 
 ```bash
-ctest --preset dev -R TextReplay
+ctest --preset dev -R Replay       # Replay.<trace>: full; TextReplay.<trace>: text engine only
 ```
 
 ## Design rules (see the header for the full contract)
