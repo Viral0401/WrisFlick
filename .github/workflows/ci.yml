@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run still in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: core (${{ matrix.os }}, ${{ matrix.preset }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, preset: ci }
+          - { os: ubuntu-latest, preset: asan }   # ASan + UBSan
+          - { os: macos-latest, preset: ci }
+          - { os: macos-latest, preset: ubsan }  # ASan is unreliable on newer macOS
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }} --parallel
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }} --timeout 120
+
+  traces:
+    name: traces and reference
+    runs-on: ubuntu-latest
+    env:
+      KOTLIN_VERSION: 2.0.21   # same compiler version as the Android app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Tool unit tests
+        run: |
+          python -m unittest discover -s tools/tracegen -v
+          python -m unittest discover -s tools/expected -v
+      - name: Synthetic traces are up to date
+        run: python tools/tracegen/scenarios.py --check
+      - name: Install kotlinc ${{ env.KOTLIN_VERSION }}
+        run: |
+          curl -fsSL -o kotlin.zip \
+            "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip"
+          unzip -q kotlin.zip -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
+      - name: Expected files match the Kotlin reference
+        run: tools/kotlin-reference/reference.sh --check
+
+  android:
+    name: android (assembleDebug)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --no-daemon
