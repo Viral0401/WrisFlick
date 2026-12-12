@@ -14,9 +14,9 @@ Android uses it through JNI; watchOS through Swift's C interop.
 
 | Step | State |
 |---|---|
-| 1.3 API, build, tests, CI | done: the contract is implemented, behavior is stubbed |
-| 1.4 Text engine port | next |
-| 1.5 Gesture engine port | after 1.4 |
+| 1.3 API, build, tests, CI | done |
+| 1.4 Text engine port | done: matches Kotlin on all 21,844 decoder codes and all 8 traces |
+| 1.5 Gesture engine port | next; feeding samples produces no events until then |
 
 ## Build and test
 
@@ -32,6 +32,17 @@ cmake --preset dev && cmake --build --preset dev && ctest --preset dev
 | `ci` | Optimized, warnings are errors (what CI runs) |
 | `ubsan` | UndefinedBehaviorSanitizer; works on macOS |
 | `asan` | AddressSanitizer + UBSan; use on Linux. Apple clang 17's ASan runtime hangs at startup on macOS 26 |
+
+## Replay tests
+
+`wf_replay` runs a trace through the public C API and writes the
+expected-file format; `ctest` runs it on every trace in
+[`testdata/traces`](../testdata/traces/README.md) and compares the result with
+the Kotlin reference using `tools/expected/compare_expected.py`.
+
+```bash
+ctest --preset dev -R TextReplay
+```
 
 ## Design rules (see the header for the full contract)
 
