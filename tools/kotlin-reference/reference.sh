@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# Build the Kotlin reference from the Android app's own logic sources, then
-# replay every trace under testdata/traces/ and write <name>.expected.csv next to it,
-# and write the decoder table testdata/decoder/candidates.csv.
+# Build the Kotlin reference from the Android app's own logic sources, replay
+# every trace under testdata/traces/, and check the results against the frozen
+# v0 baseline (testdata/baseline-v0/). The baseline is never written by this
+# script: it records the prototype's behavior and must not change.
 #
-#   tools/kotlin-reference/reference.sh           # (re)write expected files
-#   tools/kotlin-reference/reference.sh --check   # fail if any expected file is stale
+#   tools/kotlin-reference/reference.sh              # check against baseline-v0
+#   tools/kotlin-reference/reference.sh --out DIR    # also write outputs to DIR
 #
-# --check compares with tools/expected/compare_expected.py: discrete outputs
-# exactly, angles within a tolerance (JVMs may differ in the last float bit).
+# A trace with no baseline file yet (e.g. a new recording) is reported, and
+# with --out its v0 output is written to DIR for review.
+#
+# Traces are compared with tools/expected/compare_expected.py (discrete
+# outputs exactly, angles within 1e-6 rad); the decoder table byte for byte.
 #
 # Needs: kotlinc (brew install kotlin) and a JDK. No Android SDK required.
 set -euo pipefail
@@ -15,9 +19,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 HERE="$ROOT/tools/kotlin-reference"
 LOGIC="$ROOT/android/app/src/main/java/io/github/viral0401/wrisflick/logic"
+BASE="$ROOT/testdata/baseline-v0"
 JAR="$HERE/build/reference.jar"
-CHECK=0
-[[ "${1:-}" == "--check" ]] && CHECK=1
+OUT=""
+if [[ "${1:-}" == "--out" ]]; then
+  OUT="${2:?--out needs a directory}"
+  mkdir -p "$OUT"
+elif [[ $# -gt 0 ]]; then
+  echo "usage: $0 [--out DIR]" >&2
+  exit 2
+fi
 
 sources=("$LOGIC"/*.kt "$HERE"/src/*.kt)
 
@@ -37,31 +48,30 @@ fi
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-stale=()
+failed=()
+missing=()
 while IFS= read -r trace; do
-  expected="${trace%.trace.csv}.expected.csv"
-  out="$tmp/$(basename "$expected")"
+  rel="${trace#$ROOT/testdata/}"                       # traces/<suite>/<name>.trace.csv
+  rel="${rel%.trace.csv}.expected.csv"
+  out="$tmp/$(basename "$rel")"
   java -cp "$JAR" ReferenceKt "$trace" "$out"
-  if [[ $CHECK -eq 1 ]]; then
-    python3 "$ROOT/tools/expected/compare_expected.py" "$expected" "$out" || stale+=("${expected#$ROOT/}")
-  else
-    cp "$out" "$expected"
-    echo "wrote ${expected#$ROOT/}" >&2
+  if [[ -n "$OUT" ]]; then mkdir -p "$OUT/$(dirname "$rel")"; cp "$out" "$OUT/$rel"; fi
+  if [[ ! -f "$BASE/$rel" ]]; then
+    missing+=("$rel")
+  elif ! python3 "$ROOT/tools/expected/compare_expected.py" "$BASE/$rel" "$out"; then
+    failed+=("$rel")
   fi
 done < <(find "$ROOT/testdata/traces" -name '*.trace.csv' | sort)
 
-# Decoder table: no floats, so it must match byte for byte.
-table="$ROOT/testdata/decoder/candidates.csv"
 java -cp "$JAR" DecoderTableKt "$tmp/candidates.csv"
-if [[ $CHECK -eq 1 ]]; then
-  cmp -s "$tmp/candidates.csv" "$table" || stale+=("${table#$ROOT/}")
-else
-  mkdir -p "$(dirname "$table")"
-  cp "$tmp/candidates.csv" "$table"
-  echo "wrote ${table#$ROOT/}" >&2
-fi
+if [[ -n "$OUT" ]]; then mkdir -p "$OUT/decoder"; cp "$tmp/candidates.csv" "$OUT/decoder/"; fi
+cmp -s "$tmp/candidates.csv" "$BASE/decoder/candidates.csv" || failed+=("decoder/candidates.csv")
 
-if [[ ${#stale[@]} -gt 0 ]]; then
-  printf 'stale or missing expected file: %s\n' "${stale[@]}" >&2
+if [[ ${#missing[@]} -gt 0 ]]; then
+  printf 'no v0 baseline yet (not checked): %s\n' "${missing[@]}" >&2
+fi
+if [[ ${#failed[@]} -gt 0 ]]; then
+  printf 'Kotlin reference differs from baseline-v0: %s\n' "${failed[@]}" >&2
   exit 1
 fi
+echo "Kotlin reference matches baseline-v0" >&2

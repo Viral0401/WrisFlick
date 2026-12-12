@@ -10,9 +10,11 @@ C++ core (GoogleTest), JNI on Android, and Swift on watchOS. The format is speci
 | `wearos/` | (later) Recorded on a Galaxy Watch 4 Classic |
 | `watchos/` | (later) Recorded on Apple Watch |
 
-Each `<name>.trace.csv` has a `<name>.expected.csv` with the outputs the
-Android app's own Kotlin logic produces for it (see "Expected-output files" in
-the spec). Never edit those by hand either; regenerate them:
+Each `<name>.trace.csv` has a `<name>.expected.csv` with the **current**
+expected outputs of the C++ core (see "Expected-output files" in the spec).
+The prototype's original outputs are frozen in
+[`../baseline-v0`](../baseline-v0/README.md); check that the Kotlin reference
+still reproduces them with:
 
 ```bash
 tools/kotlin-reference/reference.sh

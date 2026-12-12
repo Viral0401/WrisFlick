@@ -63,8 +63,11 @@ jobs:
             "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip"
           unzip -q kotlin.zip -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
-      - name: Expected files match the Kotlin reference
-        run: tools/kotlin-reference/reference.sh --check
+      - name: v0 baseline is unchanged
+        working-directory: testdata/baseline-v0
+        run: shasum -a 256 -c SHA256SUMS
+      - name: Kotlin reference still reproduces the v0 baseline
+        run: tools/kotlin-reference/reference.sh
 
   android:
     name: android (assembleDebug)

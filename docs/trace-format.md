@@ -161,9 +161,12 @@ which mirror today's Android app:
 ## Expected-output files
 
 `X.trace.csv` has a sibling `X.expected.csv` listing every output the engine
-produced, in order. They are written by the Kotlin reference
-(`tools/kotlin-reference/reference.sh`), which runs the Android app's own logic
-classes. How another implementation's output is compared against them is
+produced, in order: the **current** expected behavior of the C++ core.
+
+The prototype's original ("v0") outputs, written by the Kotlin reference
+(`tools/kotlin-reference/reference.sh`) from the Android app's own logic, are
+frozen in `testdata/baseline-v0/` with checksums. Every intentional change
+from v0 is listed in `docs/behavior-changes.md`. How outputs are compared is
 described under "Comparing outputs" below.
 
 ```
