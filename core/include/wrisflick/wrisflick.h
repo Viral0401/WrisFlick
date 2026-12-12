@@ -51,24 +51,34 @@ uint32_t wf_api_version(void);
 /* Shared types                                                            */
 /* ====================================================================== */
 
+/*
+ * Enumerations are fixed-width int32_t with named constants, not C enum types:
+ * the size of a C enum is compiler-defined, and in C++ loading an out-of-range
+ * value into an enum is undefined behavior. With int32_t, any value a JNI
+ * (jint) or Swift (Int32) caller passes is well-defined, and the engine
+ * range-checks it.
+ */
+
 /** The four letter groups. The values double as ring/arc indexes 0..3. */
-typedef enum wf_direction {
+typedef int32_t wf_direction;
+enum {
   WF_DIR_NONE = -1, /* no aim yet */
   WF_DIR_UP = 0,    /* ABCDEF */
   WF_DIR_RIGHT = 1, /* GHIJKL */
   WF_DIR_DOWN = 2,  /* MNOPQR */
   WF_DIR_LEFT = 3   /* STUVWXYZ */
-} wf_direction;
+};
 
-/** Letters of a group, e.g. "ABCDEF". Static storage; "" for WF_DIR_NONE. */
+/** Letters of a group, e.g. "ABCDEF". Static storage; "" for any other value. */
 const char* wf_group_letters(wf_direction dir);
 
-/** Error codes returned (as negative ints) by functions that can fail. */
-typedef enum wf_status {
+/** Status codes; failures are negative. */
+typedef int32_t wf_status;
+enum {
   WF_OK = 0,
   WF_ERR_INVALID_ARG = -1, /* NULL pointer, or an output buffer too small */
   WF_ERR_INTERNAL = -2     /* unexpected failure inside the engine */
-} wf_status;
+};
 
 /* ====================================================================== */
 /* Gesture engine                                                          */
@@ -101,11 +111,12 @@ typedef struct wf_gesture_config {
 /** Fill `out` with the defaults above. No-op if out is NULL. */
 void wf_gesture_config_default(wf_gesture_config* out);
 
-typedef enum wf_event_type {
+typedef int32_t wf_event_type;
+enum {
   WF_EVT_AIM = 1,    /* aim changed; `dir` holds the new group */
   WF_EVT_SELECT = 2, /* clench recognised */
   WF_EVT_DELETE = 3  /* shake recognised */
-} wf_event_type;
+};
 
 typedef struct wf_event {
   wf_event_type type;
@@ -170,7 +181,7 @@ void wf_text_destroy(wf_text* t);
 
 /* Actions. `t_ns` is the time of the action (it timestamps the session). */
 
-/** Clench: add the group `dir` to the word in progress. Ignores WF_DIR_NONE. */
+/** Clench: add the group `dir` to the word in progress. Ignores values outside 0..3. */
 void wf_text_select(wf_text* t, wf_direction dir, int64_t t_ns);
 
 /** Shake: delete the last committed word and clear the word in progress. */
