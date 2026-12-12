@@ -31,3 +31,21 @@ target_link_libraries(wrisflick_c_api_check PRIVATE wrisflick wf_build_options)
 # The library is C++ inside, so link with the C++ driver (pulls in libc++/libstdc++).
 set_target_properties(wrisflick_c_api_check PROPERTIES LINKER_LANGUAGE CXX)
 add_test(NAME CApi.HeaderCompilesAndLinksAsC COMMAND wrisflick_c_api_check)
+
+# Replay tests: one per trace under testdata/traces. wf_replay runs the trace
+# through the C API and run_replay.py compares the output with the Kotlin
+# reference's expected file (same comparator and tolerance as everywhere else).
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+  file(GLOB_RECURSE WF_TRACES CONFIGURE_DEPENDS "${WF_TESTDATA_DIR}/traces/*.trace.csv")
+  foreach(trace IN LISTS WF_TRACES)
+    get_filename_component(name "${trace}" NAME)
+    string(REPLACE ".trace.csv" "" name "${name}")
+    string(REPLACE ".trace.csv" ".expected.csv" expected "${trace}")
+    add_test(NAME TextReplay.${name}
+      COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_replay.py
+              --replay $<TARGET_FILE:wf_replay> --trace ${trace} --expected ${expected})
+  endforeach()
+else()
+  message(WARNING "Python 3 not found: replay tests are skipped")
+endif()

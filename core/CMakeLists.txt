@@ -5,7 +5,8 @@ cmake_minimum_required(VERSION 3.22)
 # add_subdirectory (Android NDK) or as a Swift package target (watchOS).
 project(wrisflick VERSION 0.1.0 LANGUAGES C CXX)
 
-option(WF_BUILD_TESTS "Build the GoogleTest suite" ${PROJECT_IS_TOP_LEVEL})
+option(WF_BUILD_TESTS "Build the GoogleTest suite and replay tests" ${PROJECT_IS_TOP_LEVEL})
+option(WF_BUILD_TOOLS "Build developer tools (wf_replay)" ${PROJECT_IS_TOP_LEVEL})
 option(WF_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 set(WF_SANITIZE "" CACHE STRING "Sanitizers to enable, e.g. address,undefined")
 
@@ -53,6 +54,12 @@ target_link_libraries(wrisflick PRIVATE wf_build_options)
 # Callers link with the same sanitizer runtime when one is enabled.
 if(WF_SANITIZE AND NOT MSVC)
   target_link_options(wrisflick INTERFACE -fsanitize=${WF_SANITIZE})
+endif()
+
+# ---------------------------------------------------------------- tools
+if(WF_BUILD_TOOLS OR WF_BUILD_TESTS)
+  add_executable(wf_replay tools/replay/wf_replay.cpp)
+  target_link_libraries(wf_replay PRIVATE wrisflick wf_build_options)
 endif()
 
 # ---------------------------------------------------------------- tests
