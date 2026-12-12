@@ -14,3 +14,10 @@ target_link_libraries(wrisflick_tests PRIVATE wrisflick GTest::gtest_main wf_bui
 
 include(GoogleTest)
 gtest_discover_tests(wrisflick_tests)
+
+# A C program using the header: proves the API is valid C and links from C.
+add_executable(wrisflick_c_api_check c_api_check.c)
+target_link_libraries(wrisflick_c_api_check PRIVATE wrisflick wf_build_options)
+# The library is C++ inside, so link with the C++ driver (pulls in libc++/libstdc++).
+set_target_properties(wrisflick_c_api_check PROPERTIES LINKER_LANGUAGE CXX)
+add_test(NAME CApi.HeaderCompilesAndLinksAsC COMMAND wrisflick_c_api_check)
