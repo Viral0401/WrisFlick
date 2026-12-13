@@ -149,10 +149,9 @@ TEST_F(TextActions, DeleteWordOnEmptyTextStillCounts) {
 
 TEST_F(TextActions, SessionTimesUseFloorMilliseconds) {
   type("B", 1999999);  // 1.999999 ms -> 1 ms
-  wf_text_commit(t, 5000000);
-  wf_text_finish(t, 9500000);
+  wf_text_commit(t, 5999999);  // -> 5 ms
   EXPECT_EQ(stats().start_ms, 1);
-  EXPECT_EQ(stats().end_ms, 9);
+  EXPECT_EQ(stats().end_ms, 5);
   EXPECT_EQ(wrisflick::ms_from_ns(-1), -1);  // floor, not truncation
   EXPECT_EQ(wrisflick::ms_from_ns(-1000000), -1);
 }
@@ -185,4 +184,14 @@ TEST_F(TextActions, StringGettersTruncateAndReportFullLength) {
   EXPECT_EQ(wf_text_committed(t, small, sizeof small), 5u);
   EXPECT_STREQ(small, "he");  // cap 3 = 2 chars + NUL
   EXPECT_EQ(wf_text_committed(t, nullptr, 0), 5u);
+}
+
+// Fix #8: the session (and WPM) ends at the last commit. v0 moved the end to
+// the long press, so idle time before finishing lowered WPM.
+TEST_F(TextActions, FinishKeepsTheEndAtTheLastCommit) {
+  type("BABBC", 0);
+  wf_text_commit(t, 2000 * kMs);
+  wf_text_finish(t, 9000 * kMs);  // 7 s of idle before the long press
+  EXPECT_EQ(stats().end_ms, 2000);
+  EXPECT_DOUBLE_EQ(wf_text_wpm(t), (4.0 / 2.0) * 12.0);  // "hello": 5 chars in 2 s
 }

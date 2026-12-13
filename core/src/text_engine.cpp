@@ -75,8 +75,9 @@ void TextEngine::commit(int64_t now_ms) {
   s_.end_ms = now_ms;
 }
 
-void TextEngine::finish(int64_t now_ms) {
-  if (s_.start_ms) s_.end_ms = now_ms;
+void TextEngine::finish(int64_t /*now_ms*/) {
+  // Fix #8: the session ends at the last commit (set in commit()); v0 moved
+  // the end to the long press, so idle time before finishing lowered WPM.
 }
 
 std::string TextEngine::raw() const { return s_.code.empty() ? std::string() : decoder::expand(s_.code); }

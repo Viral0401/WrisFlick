@@ -218,7 +218,7 @@ void wf_text_cycle(wf_text* t, int delta);
 /** Tap: commit the selected candidate (or the raw expansion). */
 void wf_text_commit(wf_text* t, int64_t t_ns);
 
-/** Long press: end the session. */
+/** Long press: end the session. The WPM end time stays at the last commit. */
 void wf_text_finish(wf_text* t, int64_t t_ns);
 
 /* State getters (snprintf-style for strings, see top of file). */
@@ -248,6 +248,7 @@ size_t wf_text_selected(const wf_text* t);
  * Session counters and times, for the summary screen and study logs.
  * Times are milliseconds on the caller's clock: floor(t_ns / 1e6) of the
  * action that set them (same rule as the replay semantics in the spec).
+ * start: first select/delete/commit; end: last commit.
  */
 typedef struct wf_text_stats {
   int32_t selects;

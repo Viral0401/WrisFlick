@@ -35,7 +35,7 @@ class TextEngine {
   void delete_word(int64_t now_ms);        // shake: word in progress, else last word
   void cycle(int delta);                   // crown
   void commit(int64_t now_ms);             // tap
-  void finish(int64_t now_ms);             // long press
+  void finish(int64_t now_ms);             // long press (end time stays at last commit)
 
   std::string raw() const;        // first-letter expansion of `code`
   std::string predicted() const;  // word shown for the word in progress
