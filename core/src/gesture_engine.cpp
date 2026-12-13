@@ -83,7 +83,9 @@ size_t GestureEngine::on_accel(int64_t t_ns, float ax, float ay, float az, wf_ev
     const int64_t elapsed = t_ns - clench_start_ns_;
     const bool end_window = elapsed > cfg_.clench_window_ns || a_mag < cfg_.clench_close;
     if (end_window) {
-      if (clench_peak_ >= cfg_.clench_peak) {
+      // A peak past the shake threshold means this bump was (part of) a shake,
+      // not a clench (fix #1; v0 selected here too).
+      if (clench_peak_ >= cfg_.clench_peak && clench_peak_ <= cfg_.shake_thresh) {
         out[n++] = make_event(WF_EVT_SELECT, t_ns);
         clench_cooldown_until_ = t_ns + cfg_.clench_cooldown_ns;
       }
@@ -92,7 +94,7 @@ size_t GestureEngine::on_accel(int64_t t_ns, float ax, float ay, float az, wf_ev
     }
   }
 
-  // --- Shake: stronger, repeated movement (v0: also opens clench windows) ---
+  // --- Shake: stronger, repeated movement ---
   if (a_mag > cfg_.shake_thresh) {
     shake_energy_ += (a_mag - cfg_.shake_thresh);
     if (shake_energy_ > cfg_.shake_energy) {

@@ -13,4 +13,4 @@ tools/expected/regen_current.sh
 
 | # | Change | Traces affected (v0 → now) |
 |---|---|---|
-| | *(none yet)* | |
+| 1 | **A shake is not a clench.** A clench window whose peak passes the shake threshold (16 m/s²) no longer fires SELECT. No new threshold. | `shake_delete`: SELECT 3 → 1 (stray SELECTs at 2.183 s and 2.643 s removed; the real clench at 1.403 s kept); summary selects 3 → 1 |

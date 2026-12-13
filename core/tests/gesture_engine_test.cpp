@@ -138,13 +138,25 @@ TEST_F(Gestures, ClenchWindowAlsoClosesAfter150ms) {
   EXPECT_EQ(count(ev, WF_EVT_SELECT), 1);
 }
 
-// v0 bug (fixed in the bug-fix step): a shake also counts as a clench, and
-// shake has no cooldown, so one shake deletes repeatedly and adds stray selects.
-TEST_F(Gestures, ShakeDeletesRepeatedlyAndAlsoSelects_v0) {
+// v0 bug (fix #3 pending): shake has no cooldown, so one shake deletes repeatedly.
+TEST_F(Gestures, ShakeDeletesRepeatedly_v0) {
   // 25 m/s^2 adds 9 to the energy per sample; > 18 fires on every third sample.
   const auto ev = accel({25.f, 25.f, 25.f, 25.f, 25.f, 25.f, 7.5f});
   EXPECT_EQ(count(ev, WF_EVT_DELETE), 2);
-  EXPECT_EQ(count(ev, WF_EVT_SELECT), 1);
+}
+
+// Fix #1: a window whose peak passes the shake threshold is a shake, not a
+// clench. (v0 fired a SELECT here, adding a stray letter to every delete.)
+TEST_F(Gestures, ShakeIsNotAClench) {
+  EXPECT_EQ(count(accel({25.f, 25.f, 25.f, 25.f, 25.f, 25.f, 7.5f}), WF_EVT_SELECT), 0);
+}
+
+TEST_F(Gestures, BumpJustPastShakeThresholdIsNotAClench) {
+  EXPECT_EQ(count(accel({kG, 17.f, 7.5f}), WF_EVT_SELECT), 0);
+}
+
+TEST_F(Gestures, StrongClenchBelowShakeThresholdStillSelects) {
+  EXPECT_EQ(count(accel({kG, 15.9f, 7.5f}), WF_EVT_SELECT), 1);
 }
 
 TEST_F(Gestures, CustomConfigIsUsed) {
