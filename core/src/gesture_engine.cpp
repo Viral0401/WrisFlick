@@ -35,6 +35,9 @@ double GestureEngine::interval_ratio(int64_t t_ns, int64_t ref_ns, bool& have_la
 void GestureEngine::calibrate() {
   base_pitch_ = ori_.pitch_smoothed;
   base_roll_ = ori_.roll_smoothed;
+  // Fix #7: a new neutral pose starts a fresh aim, so the next tilt in any
+  // direction (even the one aimed before) emits AIM.
+  last_aim_ = WF_DIR_NONE;
 }
 
 size_t GestureEngine::on_rotation(int64_t t_ns, float qx, float qy, float qz, float qw,

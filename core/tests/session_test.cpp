@@ -112,14 +112,30 @@ TEST_F(Session, ShakeDeletesThroughTheSession) {
   EXPECT_EQ(code(), "");
 }
 
-// v0 rule (fix #7 changes it): before any aim the highlight is UP, so a
-// clench types the UP group.
-TEST_F(Session, ClenchBeforeAnyAimTypesUp_v0) {
+// Fix #7: nothing is highlighted until the user aims, so a clench before
+// any aim types nothing. (v0 highlighted UP from the start and typed "A".)
+TEST_F(Session, ClenchBeforeAnyAimIsIgnored) {
   tilt(0, 0);
   wf_session_calibrate(s);
-  EXPECT_EQ(wf_session_aim(s), WF_DIR_UP);
-  clench();
-  EXPECT_EQ(code(), "A");
+  EXPECT_EQ(wf_session_aim(s), WF_DIR_NONE);
+  EXPECT_EQ(clench(), 0);
+  EXPECT_EQ(code(), "");
+}
+
+// Calibration starts a fresh aim: the highlight clears, and the next tilt in
+// any direction (even the one aimed before calibrating) is a new AIM.
+TEST_F(Session, CalibrationClearsTheAim) {
+  tilt(0, 0);
+  wf_session_calibrate(s);
+  tilt(0, 10);
+  ASSERT_EQ(wf_session_aim(s), WF_DIR_RIGHT);
+  tilt(0, 0);
+  wf_session_calibrate(s);           // recalibrate at neutral
+  EXPECT_EQ(wf_session_aim(s), WF_DIR_NONE);
+  EXPECT_EQ(tilt(0, 10), 1);         // RIGHT again is a new AIM event
+  EXPECT_EQ(wf_session_aim(s), WF_DIR_RIGHT);
+  EXPECT_EQ(clench(), 1);
+  EXPECT_EQ(code(), "B");
 }
 
 // Fix #6: before calibration, SELECT and DELETE don't touch the text (and
@@ -151,6 +167,7 @@ TEST_F(Session, GesturesWorkOnceCalibrated) {
   tilt(0, 0);
   clench();  // ignored
   wf_session_calibrate(s);
+  tilt(0, 10);  // aim (required since fix #7)
   EXPECT_EQ(clench(), 1);
-  EXPECT_FALSE(code().empty());
+  EXPECT_EQ(code(), "B");
 }

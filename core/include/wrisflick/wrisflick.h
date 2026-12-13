@@ -163,7 +163,7 @@ wf_gesture* wf_gesture_create(const wf_gesture_config* cfg);
 /** Destroy an engine. NULL is a no-op. */
 void wf_gesture_destroy(wf_gesture* g);
 
-/** Make the current smoothed pose the neutral pose. */
+/** Make the current smoothed pose the neutral pose and clear the current aim. */
 void wf_gesture_calibrate(wf_gesture* g);
 
 /**
@@ -303,13 +303,17 @@ void wf_session_destroy(wf_session* s);
 wf_gesture* wf_session_gesture(wf_session* s);
 wf_text* wf_session_text(wf_session* s);
 
-/** The calibration tap: current pose becomes neutral. */
+/**
+ * The calibration tap: current pose becomes neutral and the highlight
+ * clears. Until then the session ignores SELECT and DELETE; afterwards a
+ * SELECT needs a highlighted group (the user must have aimed).
+ */
 void wf_session_calibrate(wf_session* s);
 
 /** 1 after wf_session_calibrate, else 0. */
 int wf_session_is_calibrated(const wf_session* s);
 
-/** The highlighted group, or WF_DIR_NONE. */
+/** The highlighted group, or WF_DIR_NONE before the first aim after calibrating. */
 wf_direction wf_session_aim(const wf_session* s);
 
 /**

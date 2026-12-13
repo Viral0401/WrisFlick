@@ -5,6 +5,7 @@ namespace wrisflick {
 void SessionGlue::calibrate(GestureEngine& gesture) {
   gesture.calibrate();
   calibrated_ = true;
+  aim_ = WF_DIR_NONE;  // fix #7: the user aims afresh from the new neutral pose
 }
 
 size_t SessionGlue::apply(wf_event* ev, size_t n, TextEngine& text) {
@@ -17,7 +18,8 @@ size_t SessionGlue::apply(wf_event* ev, size_t n, TextEngine& text) {
         aim_ = e.dir;
         break;
       case WF_EVT_SELECT:
-        if (!calibrated_) continue;  // fix #6: not before calibration
+        if (!calibrated_) continue;          // fix #6: not before calibration
+        if (aim_ == WF_DIR_NONE) continue;   // fix #7: nothing highlighted yet
         text.select(aim_, now_ms);
         break;
       case WF_EVT_DELETE:

@@ -341,3 +341,16 @@ TEST_F(Gestures, UnknownDisplayRotationCountsAsZero) {
   wf_gesture_destroy(odd);
   EXPECT_EQ(aims(ev), (std::vector<wf_direction>{WF_DIR_UP}));
 }
+
+// ---- Fix #7: calibration clears the current aim ----------------------------
+
+TEST_F(Gestures, CalibrateClearsTheAimSoTheSameDirectionFiresAgain) {
+  pose(0, 0);
+  wf_gesture_calibrate(g);
+  ASSERT_EQ(pose(0, 10).size(), 1u);  // RIGHT
+  pose(0, 0);
+  wf_gesture_calibrate(g);
+  const auto ev = pose(0, 10);
+  ASSERT_EQ(ev.size(), 1u);           // v0 emitted nothing: RIGHT was still "current"
+  EXPECT_EQ(ev[0].dir, WF_DIR_RIGHT);
+}
