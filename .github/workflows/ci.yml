@@ -85,3 +85,31 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon
+
+  apple:
+    name: apple (TraceKit tests, recorder builds)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: apple
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: TraceKit tests
+        working-directory: apple/Packages/TraceKit
+        run: swift test
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build watch recorder (watchOS simulator, unsigned)
+        run: >
+          xcodebuild -project WrisFlick.xcodeproj -scheme RecorderWatch
+          -destination 'generic/platform=watchOS Simulator'
+          CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: Build iPhone companion with embedded watch app (iOS simulator, unsigned)
+        run: >
+          xcodebuild -project WrisFlick.xcodeproj -scheme RecorderPhone
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO build -quiet
