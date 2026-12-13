@@ -100,20 +100,22 @@ enum {
 typedef struct wf_gesture_config {
   /* Orientation -> aim */
   float orient_alpha;      /* EMA weight per orient_ref_ns (0..1]            0.25 */
-  float aim_thresh_pitch;  /* pitch change that selects UP/DOWN               0.12 */
-  float aim_thresh_roll;   /* roll change that selects LEFT/RIGHT             0.12 */
-  float aim_dead_zone;     /* below this on both axes, keep the current aim   0.06 */
+  float aim_thresh_pitch;  /* pitch change that selects UP/DOWN   0.12 (~6.9 deg) */
+  float aim_thresh_roll;   /* roll change that selects LEFT/RIGHT 0.12 (~6.9 deg) */
+  float aim_dead_zone;     /* below this on both axes, keep the
+                              current aim                        0.06 (~3.4 deg) */
 
-  /* Clench -> SELECT (|accel| based) */
-  float clench_open;       /* |a| above this opens a clench window            10.0 */
-  float clench_peak;       /* peak needed inside the window to fire           14.0 */
-  float clench_close;      /* |a| below this closes the window early           9.0 */
+  /* Clench -> SELECT. |a| includes gravity: a still wrist reads ~9.81 (1 g). */
+  float clench_open;       /* |a| above this opens a clench window  10.0 (~1.02 g) */
+  float clench_peak;       /* peak needed inside the window to fire 14.0 (~1.43 g);
+                              a peak above shake_thresh is a shake, not a clench */
+  float clench_close;      /* |a| below this closes the window early 9.0 (~0.92 g) */
   int64_t clench_window_ns;   /* window length                             150 ms */
   int64_t clench_cooldown_ns; /* quiet time after a SELECT                 300 ms */
 
   /* Shake -> DELETE */
   float shake_thresh;      /* |a| above this adds (|a| - thresh) per
-                              shake_ref_ns to the energy                     16.0 */
+                              shake_ref_ns to the energy           16.0 (~1.63 g) */
   float shake_energy;      /* energy above this fires DELETE                  18.0 */
   float shake_decay;       /* energy multiplier per quiet shake_ref_ns         0.9 */
   int64_t shake_quiet_ns;  /* after a DELETE, calm time (no |a| above

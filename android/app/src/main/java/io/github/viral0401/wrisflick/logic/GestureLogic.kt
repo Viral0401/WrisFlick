@@ -45,9 +45,9 @@ class GestureLogic {
 
     // Smoothing & thresholds (tuned for wrist-only bends)
     private val ORIENT_ALPHA = 0.25f      // smoothing (higher → snappier)
-    private val PITCH_THRESH = 0.12f      // rad ≈ 7° up/down
-    private val ROLL_THRESH  = 0.12f      // rad ≈ 7° left/right
-    private val MIN_CHANGE   = 0.06f      // rad ≈ 3.5° dead zone near neutral
+    private val PITCH_THRESH = 0.12f      // rad ≈ 6.9° up/down
+    private val ROLL_THRESH  = 0.12f      // rad ≈ 6.9° left/right
+    private val MIN_CHANGE   = 0.06f      // rad ≈ 3.4° dead zone near neutral
 
     private var lastAim = AimDir.NEUTRAL
 
@@ -58,17 +58,16 @@ class GestureLogic {
     private var inClenchWindow = false
     private var clenchCooldownUntil = 0L
 
-    // thresholds (tune based on feel)
-    // NOTE: the "g" figures in these comments are wrong (gravity is 9.81 m/s²,
-    // so 10f ≈ 1.02 g); left as-is until the bug-fix step.
-    private val CLENCH_START_THRESH = 10f        // ~1.4 g: start clench window
-    private val CLENCH_PEAK_THRESH  = 14f        // ~1.7 g: consider it a real clench
+    // thresholds (tune based on feel). |a| includes gravity (1 g = 9.81 m/s²),
+    // so a still wrist reads about 9.8.
+    private val CLENCH_START_THRESH = 10f        // ≈ 1.02 g: start clench window (only just above rest)
+    private val CLENCH_PEAK_THRESH  = 14f        // ≈ 1.43 g: consider it a real clench
     private val CLENCH_WINDOW_NS    = 150_000_000L // 150 ms
     private val CLENCH_COOLDOWN_NS  = 300_000_000L // 300 ms between clench events
 
     // Shake-to-delete (stronger / repeated movement)
     private var shakeEnergy = 0f
-    private val SHAKE_ACCEL_THRESH = 16f    // ~2.4 g
+    private val SHAKE_ACCEL_THRESH = 16f    // ≈ 1.63 g
     private val SHAKE_ENERGY_THRESH = 18f   // integrated energy threshold
 
     private fun fire(dir: Direction) {
@@ -136,7 +135,7 @@ class GestureLogic {
             clenchPeak = max(clenchPeak, aMag)
             val elapsed = now - clenchStartNs
 
-            val endWindow = elapsed > CLENCH_WINDOW_NS || aMag < 9f // roughly back near 1 g
+            val endWindow = elapsed > CLENCH_WINDOW_NS || aMag < 9f // ≈ 0.92 g: just below rest
             if (endWindow) {
                 if (clenchPeak >= CLENCH_PEAK_THRESH) {
                     // Treat this as "close wrist / clench" → SELECT current direction
