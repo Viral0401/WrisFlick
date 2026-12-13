@@ -44,7 +44,9 @@ Rules:
 
 ## Phase 2: watchOS (primary platform)
 
-1. Minimal **trace recorder** app for Apple Watch. It converts CoreMotion data to
+1. **Done (2.1):** minimal **trace recorder** app for Apple Watch, with an
+   iPhone companion that receives traces over WatchConnectivity
+   (`apple/`, see its README). It converts CoreMotion data to
    trace format v1: acceleration `−(gravity + userAcceleration) × 9.80665`,
    time in ns, and the quaternion convention verified against gravity
    (open question: does it need conjugating?). Also record the watch's

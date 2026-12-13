@@ -74,10 +74,11 @@ This project is inspired by prior smartwatch text-entry work (e.g., **WrisText**
 ```
 WrisFlick/
 ├── android/   Wear OS app (Kotlin, Jetpack Compose) — Gradle project root
+├── apple/     watchOS + iOS apps (Swift, SwiftUI); see apple/README.md
 ├── core/      Shared C++17 engine behind a C API (see core/README.md)
 ├── docs/      Trace format spec and roadmap (docs/roadmap.md)
 ├── testdata/  Replay traces and expected outputs
-└── tools/     Trace generator, Kotlin reference replayer, comparator
+└── tools/     Trace generator and checker, Kotlin reference replayer, comparator
 ```
 
 **Key files** (in `android/app/src/main/java/io/github/viral0401/wrisflick/presentation/`)
