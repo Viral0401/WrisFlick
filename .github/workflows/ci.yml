@@ -55,6 +55,7 @@ jobs:
         run: |
           python -m unittest discover -s tools/tracegen -v
           python -m unittest discover -s tools/expected -v
+          python -m unittest discover -s tools/tracecheck -v
       - name: Synthetic traces are up to date
         run: python tools/tracegen/scenarios.py --check
       - name: Install kotlinc ${{ env.KOTLIN_VERSION }}
