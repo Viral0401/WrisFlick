@@ -117,3 +117,21 @@ final class WriterTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), mem.text)
     }
 }
+
+final class FileNameTests: XCTestCase {
+    func testNormalNameIsKept() {
+        XCTAssertEqual(TraceFileName.sanitized("watchos-gestures-20261213-101500.trace.csv"),
+                       "watchos-gestures-20261213-101500.trace.csv")
+    }
+
+    func testPathComponentsAreStripped() {
+        XCTAssertEqual(TraceFileName.sanitized("../../Library/evil.trace.csv"), "evil.trace.csv")
+        XCTAssertEqual(TraceFileName.sanitized("/etc/passwd"), "passwd.trace.csv")
+    }
+
+    func testOddCharactersAndHiddenNamesAreNeutralised() {
+        XCTAssertEqual(TraceFileName.sanitized("a b,c;d.trace.csv"), "a_b_c_d.trace.csv")
+        XCTAssertEqual(TraceFileName.sanitized("..hidden"), "hidden.trace.csv")
+        XCTAssertEqual(TraceFileName.sanitized(""), "trace.trace.csv")
+    }
+}
