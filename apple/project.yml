@@ -41,3 +41,25 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.viral0401.wrisflick.recorder.watchkitapp
         PRODUCT_NAME: RecorderWatch
     scheme: {}
+
+  # Receives traces from the watch; share them to the Mac.
+  RecorderPhone:
+    type: application
+    platform: iOS
+    sources: [Recorder/Phone]
+    dependencies:
+      - target: RecorderWatch   # embedded: installing the phone app offers the watch app
+      - package: TraceKit
+    info:
+      path: Recorder/Phone/Info.plist
+      properties:
+        CFBundleDisplayName: WF Recorder
+        UILaunchScreen: {}
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.viral0401.wrisflick.recorder
+        PRODUCT_NAME: RecorderPhone
+        TARGETED_DEVICE_FAMILY: "1"
+    scheme: {}
