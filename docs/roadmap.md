@@ -13,9 +13,15 @@ end, so every step before the Android phase must be testable on a Mac.
 | 1.3 `core/` skeleton, C API, GoogleTest, CI | done |
 | 1.4 Port decoder + typing state; text replay | done: 21,844/21,844 decoder codes, 8/8 traces |
 | 1.5 Port gesture engine; full replay | done: 8/8 traces, 20,432/20,432 angles bit-identical |
-| 1C Bug fixes in the core (below) | next |
+| 1C Bug fixes in the core (below) | done: all 9, see [behavior-changes.md](behavior-changes.md) |
 
-## 1C: core bug fixes (test-first)
+## 1C: core bug fixes (test-first): done
+
+Fixed in the ranked order below (by impact on the Apple Watch experience).
+Every change and the trace rows it moved are in
+[behavior-changes.md](behavior-changes.md). Thresholds were not retuned;
+new knobs (`shake_quiet_ns`, reference intervals, gap clamp,
+`display_rotation`) live in `wf_gesture_config` with documented defaults.
 
 Rules:
 - The Kotlin reference outputs are frozen as the **v0 baseline**
@@ -24,24 +30,26 @@ Rules:
   current expected files, and a line in `docs/behavior-changes.md`
   explaining how it differs from v0.
 
-| # | Bug (v0 behavior) | Where |
+| Rank | Bug (v0 behavior) | Fix |
 |---|---|---|
-| 1 | A shake also counts as a clench (stray SELECTs) | gesture engine |
-| 2 | Shake has no cooldown: one shake deletes several words | gesture engine |
-| 3 | Shake deletes the previous word *and* the word in progress | text engine |
-| 4 | Filters are tuned per sample (EMA α = 0.25, shake decay 0.9), so behavior depends on sample rate; Apple delivers a different rate. Convert to time constants (≈35 ms and ≈190 ms) | gesture engine |
-| 5 | `clench_open` = 10 m/s² is only ~1.02 g, so ordinary motion opens clench windows; the code comments claim ~1.4 g. Retune with real Apple Watch traces | gesture engine config |
-| 6 | A clench before any tilt types the UP group (highlight starts on UP) | app glue / replay rules |
-| 7 | Gestures on the calibration screen already change the typed text and start the WPM clock | app flow (both apps) / replay rules |
-| 8 | No wrist/crown-side setting: a right-wrist watch swaps LEFT and RIGHT | gesture engine config |
-| 9 | WPM end time moves to the long press, so idle time counts | text engine |
+| 1 | A shake also counted as a clench (stray SELECTs) | a peak above the shake threshold is not a clench |
+| 2 | Shake deleted the previous word *and* the word in progress | clears only the word in progress |
+| 3 | No shake cooldown: one shake deleted several words | one shake = one delete (`shake_quiet_ns`, 300 ms) |
+| 4 | Filters tuned per sample (rate-dependent) | time-based, irregular intervals, gap clamp |
+| 5 | Directions not tied to how the screen is drawn | `display_rotation` (0/180); wrist side alone never swapped directions (correction) |
+| 6 | Gestures on the calibration screen typed and started the WPM clock | `wf_session` ignores SELECT/DELETE until calibration |
+| 7 | A clench before any aim typed the UP group | highlight starts as NONE; calibration clears the aim |
+| 8 | WPM end moved to the long press | ends at the last commit |
+| 9 | Misleading threshold comments | corrected (comments only) |
 
 ## Phase 2: watchOS (primary platform)
 
 1. Minimal **trace recorder** app for Apple Watch. It converts CoreMotion data to
    trace format v1: acceleration `−(gravity + userAcceleration) × 9.80665`,
    time in ns, and the quaternion convention verified against gravity
-   (open question: does it need conjugating?).
+   (open question: does it need conjugating?). Also record the watch's
+   wrist and crown settings, and confirm which combinations rotate the UI
+   (`display_rotation`).
 2. Record your traces; add them under `testdata/traces/watchos/`; the Kotlin
    reference and the C++ replay must both handle them.
 3. SwiftUI app on the core via the C API (SwiftPM C target), Digital
@@ -49,6 +57,8 @@ Rules:
    - The ring must draw **UP at the top**: add a UI test, because the Android ring
      has this bug.
 4. XCTest (including replay of the shared traces) and an Xcode build in CI.
+5. Tune per platform with real traces: clench/shake thresholds,
+   `shake_quiet_ns`, `max_sample_gap_ns`, per-direction comfort.
 
 ## Phase 3: better prediction + user study
 

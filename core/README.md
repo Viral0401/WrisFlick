@@ -7,6 +7,9 @@ The shared C++17 engine behind both watch apps, exposed as a plain C API in
   in; aim, select (clench) and delete (shake) events out.
 - **Text engine** (`wf_text`): select, delete, crown and commit actions in;
   word in progress, candidates and committed text out.
+- **Session** (`wf_session`): what apps use. One of each engine plus the
+  rules between them: calibration, the highlighted group, and applying
+  gesture events to the text.
 
 Android uses it through JNI; watchOS through Swift's C interop.
 
@@ -18,7 +21,9 @@ Android uses it through JNI; watchOS through Swift's C interop.
 | 1.4 Text engine port | done: matches Kotlin on all 21,844 decoder codes and all 8 traces |
 | 1.5 Gesture engine port | done: all 8 traces match end to end; all 20,432 angle values bit-identical to Kotlin |
 
-Next: bug fixes against a frozen v0 baseline. See [docs/roadmap.md](../docs/roadmap.md).
+| 1C Bug fixes | done: 9 fixes, each test-first; v0 kept frozen in `testdata/baseline-v0`, changes logged in [docs/behavior-changes.md](../docs/behavior-changes.md) |
+
+Next: the watchOS app. See [docs/roadmap.md](../docs/roadmap.md).
 
 ## Build and test
 
