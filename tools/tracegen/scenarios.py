@@ -136,9 +136,21 @@ def shake_mid_word():
     return s
 
 
+def aim_display_rotated():
+    """Same tilts as aim_four_directions, but the UI is drawn rotated 180 degrees."""
+    s = Scenario("aim_display_rotated", "Four device tilts with the UI rotated 180 degrees",
+                 seed=110, duration_s=7.0, display_rotation=180)
+    s.ui(0.5, "CALIBRATE")
+    s.hold(1.0).pose(1.2, pitch_deg=UP).note(1.2, "device up = screen DOWN").hold(2.0).pose(2.2)
+    s.hold(2.5).pose(2.7, roll_deg=RIGHT).note(2.7, "device right = screen LEFT").hold(3.5).pose(3.7)
+    s.hold(4.0).pose(4.2, pitch_deg=DOWN).note(4.2, "device down = screen UP").hold(5.0).pose(5.2)
+    s.hold(5.5).pose(5.7, roll_deg=LEFT).note(5.7, "device left = screen RIGHT").hold(6.5).pose(6.7)
+    return s
+
+
 ALL = [idle_neutral, aim_four_directions, aim_threshold_edges, aim_axis_dominance,
        clench_single_and_weak, clench_cooldown, shake_delete, type_hello_in,
-       shake_mid_word]
+       shake_mid_word, aim_display_rotated]
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO / "testdata" / "traces" / "synthetic"
@@ -162,7 +174,8 @@ def main(argv=None) -> int:
         else:
             args.out.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
-            print(f"wrote {path.relative_to(REPO)} ({text.count(chr(10)) - 9} rows)")
+            rows = sum(1 for line in text.splitlines() if line[:1].isdigit())
+            print(f"wrote {path.relative_to(REPO)} ({rows} rows)")
     if stale:
         print("stale or missing (re-run without --check):", ", ".join(stale), file=sys.stderr)
         return 1

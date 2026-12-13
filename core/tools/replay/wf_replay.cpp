@@ -96,9 +96,10 @@ float to_float(const Row& r, size_t i) {
 class Replay {
  public:
   // `kotlin_gestures` set => text-only mode.
-  Replay(std::optional<std::vector<Row>> kotlin_gestures, const std::string& trace_name)
+  Replay(std::optional<std::vector<Row>> kotlin_gestures, const std::string& trace_name,
+         const wf_gesture_config& cfg)
       : kotlin_(std::move(kotlin_gestures)),
-        gesture_(wf_gesture_create(nullptr), wf_gesture_destroy),
+        gesture_(wf_gesture_create(&cfg), wf_gesture_destroy),
         text_(wf_text_create(), wf_text_destroy) {
     if (!gesture_ || !text_) throw std::runtime_error("engine creation failed");
     last_ = snapshot(text_.get());
@@ -254,6 +255,19 @@ class Replay {
   std::string out_;
 };
 
+// Engine settings a trace's metadata can carry (docs/trace-format.md).
+wf_gesture_config config_from(const wfreplay::Metadata& meta) {
+  wf_gesture_config cfg;
+  wf_gesture_config_default(&cfg);
+  for (const auto& [key, value] : meta) {
+    if (key == "display_rotation") {
+      if (value != "0" && value != "180") throw std::runtime_error("display_rotation must be 0 or 180");
+      cfg.display_rotation = std::stoi(value);
+    }
+  }
+  return cfg;
+}
+
 std::string basename(const std::string& path) {
   const size_t slash = path.find_last_of('/');
   return slash == std::string::npos ? path : path.substr(slash + 1);
@@ -268,10 +282,11 @@ int main(int argc, char** argv) {
     return 2;
   }
   try {
-    const auto trace = wfreplay::read_trace(argv[1]);
+    wfreplay::Metadata meta;
+    const auto trace = wfreplay::read_trace(argv[1], &meta);
     std::optional<std::vector<Row>> kotlin;
     if (text_only) kotlin = wfreplay::read_expected(argv[4]);
-    Replay replay(std::move(kotlin), basename(argv[1]));
+    Replay replay(std::move(kotlin), basename(argv[1]), config_from(meta));
     for (const auto& r : trace) replay.process(r);
     const std::string out = replay.finish();
     std::FILE* f = std::fopen(argv[2], "wb");

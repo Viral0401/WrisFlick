@@ -135,6 +135,7 @@ class Scenario:
     description: str
     seed: int = 1
     duration_s: float = 5.0
+    display_rotation: int = 0  # 0 or 180; written as metadata only when 180
     rot_noise_rad: float = 0.002
     acc_noise: float = 0.05
     _poses: list = field(default_factory=list)
@@ -253,6 +254,7 @@ class Scenario:
             "# rot_source=synthetic",
             "# wrist=left",
             "# crown=right",
+            *([f"# display_rotation={self.display_rotation}"] if self.display_rotation else []),
             f"# seed={self.seed}",
             f"# description={self.description}",
             "t_ns,kind,v0,v1,v2,v3,v4,v5",

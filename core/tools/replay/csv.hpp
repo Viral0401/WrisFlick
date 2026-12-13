@@ -10,6 +10,8 @@
 
 namespace wfreplay {
 
+using Metadata = std::vector<std::pair<std::string, std::string>>;
+
 struct Row {
   int line = 0;
   std::vector<std::string> f;  // all fields, f[0] = t_ns
@@ -32,9 +34,11 @@ inline std::vector<std::string> split(const std::string& line) {
 }
 
 // Reads a file with the given version line and column header; returns the
-// data rows, each with exactly `fields` fields.
+// data rows, each with exactly `fields` fields. "# key=value" lines before
+// the header go to `meta` if given.
 inline std::vector<Row> read_csv(const std::string& path, const std::string& version_line,
-                                 const std::string& columns, size_t fields) {
+                                 const std::string& columns, size_t fields,
+                                 Metadata* meta = nullptr) {
   std::ifstream in(path);
   if (!in) throw std::runtime_error("cannot open " + path);
   std::string line;
@@ -46,7 +50,13 @@ inline std::vector<Row> read_csv(const std::string& path, const std::string& ver
   int n = 1;
   while (std::getline(in, line)) {
     ++n;
-    if (!line.empty() && line[0] == '#') continue;
+    if (!line.empty() && line[0] == '#') {
+      const size_t eq = line.find('=');
+      if (meta != nullptr && !header && line.rfind("# ", 0) == 0 && eq != std::string::npos) {
+        meta->emplace_back(line.substr(2, eq - 2), line.substr(eq + 1));
+      }
+      continue;
+    }
     if (!header) {
       if (line != columns) throw std::runtime_error(path + ":" + std::to_string(n) + ": bad column header");
       header = true;
@@ -63,8 +73,8 @@ inline std::vector<Row> read_csv(const std::string& path, const std::string& ver
   return rows;
 }
 
-inline std::vector<Row> read_trace(const std::string& path) {
-  return read_csv(path, "# wrisflick-trace v1", "t_ns,kind,v0,v1,v2,v3,v4,v5", 8);
+inline std::vector<Row> read_trace(const std::string& path, Metadata* meta = nullptr) {
+  return read_csv(path, "# wrisflick-trace v1", "t_ns,kind,v0,v1,v2,v3,v4,v5", 8, meta);
 }
 
 inline std::vector<Row> read_expected(const std::string& path) {

@@ -36,9 +36,10 @@ class Traces(unittest.TestCase):
             text = make().render()
             lines = text.splitlines()
             self.assertEqual(lines[0], "# wrisflick-trace v1")
-            self.assertEqual(lines[8], "t_ns,kind,v0,v1,v2,v3,v4,v5")
+            header = next(i for i, l in enumerate(lines) if not l.startswith("#"))
+            self.assertEqual(lines[header], "t_ns,kind,v0,v1,v2,v3,v4,v5")
             last = {}
-            for line in lines[9:]:
+            for line in lines[header + 1:]:
                 cols = line.split(",")
                 self.assertEqual(len(cols), 8, line)
                 t, kind = int(cols[0]), cols[1]
