@@ -122,9 +122,35 @@ TEST_F(Session, ClenchBeforeAnyAimTypesUp_v0) {
   EXPECT_EQ(code(), "A");
 }
 
-// v0 rule (fix #6 changes it): gestures before calibration already type.
-TEST_F(Session, GesturesBeforeCalibrationAreApplied_v0) {
+// Fix #6: before calibration, SELECT and DELETE don't touch the text (and
+// don't start the session clock). v0 typed on the calibration screen.
+TEST_F(Session, SelectBeforeCalibrationIsIgnored) {
   tilt(0, 0);
-  clench();
-  EXPECT_EQ(code(), "A");
+  EXPECT_EQ(clench(), 0);  // not returned: the session ignored it
+  EXPECT_EQ(code(), "");
+  wf_text_stats st;
+  wf_text_get_stats(wf_session_text(s), &st);
+  EXPECT_EQ(st.selects, 0);
+  EXPECT_EQ(st.start_ms, -1);
+}
+
+TEST_F(Session, DeleteBeforeCalibrationIsIgnored) {
+  int returned = 0;
+  for (float m : {25.f, 25.f, 25.f, 7.5f}) {
+    t += 20 * kMs;
+    wf_event ev[WF_MAX_EVENTS_PER_SAMPLE];
+    returned += wf_session_feed_accel(s, t, 0.f, 0.f, m, ev, WF_MAX_EVENTS_PER_SAMPLE);
+  }
+  EXPECT_EQ(returned, 0);
+  wf_text_stats st;
+  wf_text_get_stats(wf_session_text(s), &st);
+  EXPECT_EQ(st.deletes, 0);
+}
+
+TEST_F(Session, GesturesWorkOnceCalibrated) {
+  tilt(0, 0);
+  clench();  // ignored
+  wf_session_calibrate(s);
+  EXPECT_EQ(clench(), 1);
+  EXPECT_FALSE(code().empty());
 }

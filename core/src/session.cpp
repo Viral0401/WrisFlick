@@ -17,9 +17,11 @@ size_t SessionGlue::apply(wf_event* ev, size_t n, TextEngine& text) {
         aim_ = e.dir;
         break;
       case WF_EVT_SELECT:
+        if (!calibrated_) continue;  // fix #6: not before calibration
         text.select(aim_, now_ms);
         break;
       case WF_EVT_DELETE:
+        if (!calibrated_) continue;  // fix #6: not before calibration
         text.delete_word(now_ms);
         break;
       default:

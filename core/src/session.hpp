@@ -18,8 +18,9 @@ class SessionGlue {
   void calibrate(GestureEngine& gesture);
 
   /// Applies each event to the text engine (SELECT types the aimed group,
-  /// DELETE deletes, AIM moves the highlight). Events the session ignores are
-  /// removed from `ev`; returns how many remain.
+  /// DELETE deletes, AIM moves the highlight). SELECT and DELETE are ignored
+  /// until calibration (fix #6). Ignored events are removed from `ev`;
+  /// returns how many remain.
   size_t apply(wf_event* ev, size_t n, TextEngine& text);
 
   bool calibrated() const { return calibrated_; }
