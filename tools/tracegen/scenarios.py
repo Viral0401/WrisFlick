@@ -148,9 +148,22 @@ def aim_display_rotated():
     return s
 
 
+def gestures_before_calibration():
+    """A clench on the calibration screen, then calibrate and type "hi"."""
+    s = Scenario("gestures_before_calibration", "Clench before calibrating then type hi and commit",
+                 seed=111, duration_s=4.5)
+    s.clench(0.3).note(0.3, "clench on the calibration screen: should not type")
+    s.ui(1.0, "CALIBRATE")
+    s.hold(1.3).pose(1.5, roll_deg=RIGHT).clench(1.8).note(1.8, "h")
+    s.clench(2.3).note(2.3, "i")
+    s.ui(2.8, "TAP").note(2.8, "commit hi")
+    s.ui(3.5, "LONG_PRESS")
+    return s
+
+
 ALL = [idle_neutral, aim_four_directions, aim_threshold_edges, aim_axis_dominance,
        clench_single_and_weak, clench_cooldown, shake_delete, type_hello_in,
-       shake_mid_word, aim_display_rotated]
+       shake_mid_word, aim_display_rotated, gestures_before_calibration]
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO / "testdata" / "traces" / "synthetic"
