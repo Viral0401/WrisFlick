@@ -41,8 +41,11 @@
 extern "C" {
 #endif
 
-/** Version of this header's API. Bumped on any incompatible change. */
-#define WF_API_VERSION 1
+/**
+ * Version of this header's API. Bumped on any incompatible change.
+ * 2: wf_gesture_config gained fields in the 1C bug fixes (changes its size).
+ */
+#define WF_API_VERSION 2
 
 /** WF_API_VERSION of the compiled library (to detect header/library mismatches). */
 uint32_t wf_api_version(void);
@@ -106,6 +109,8 @@ typedef struct wf_gesture_config {
   float shake_thresh;      /* |a| above this adds (|a| - thresh) to energy    16.0 */
   float shake_energy;      /* energy above this fires DELETE                  18.0 */
   float shake_decay;       /* energy multiplier per quiet accel sample         0.9 */
+  int64_t shake_quiet_ns;  /* after a DELETE, calm time (no |a| above
+                              shake_thresh) before another shake counts  300 ms */
 } wf_gesture_config;
 
 /** Fill `out` with the defaults above. No-op if out is NULL. */

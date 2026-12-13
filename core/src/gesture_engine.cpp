@@ -95,11 +95,22 @@ size_t GestureEngine::on_accel(int64_t t_ns, float ax, float ay, float az, wf_ev
   }
 
   // --- Shake: stronger, repeated movement ---
-  if (a_mag > cfg_.shake_thresh) {
+  const bool loud = a_mag > cfg_.shake_thresh;
+  if (loud) last_loud_ns_ = t_ns;
+
+  // Fix #3: one shake = one delete. After a DELETE, ignore the shake until
+  // the wrist has been calm for shake_quiet_ns (v0 kept firing every few samples).
+  if (shake_latched_) {
+    if (!loud && t_ns - last_loud_ns_ >= cfg_.shake_quiet_ns) shake_latched_ = false;
+    return n;
+  }
+
+  if (loud) {
     shake_energy_ += (a_mag - cfg_.shake_thresh);
     if (shake_energy_ > cfg_.shake_energy) {
       out[n++] = make_event(WF_EVT_DELETE, t_ns);
       shake_energy_ = 0.f;
+      shake_latched_ = true;
     }
   } else {
     shake_energy_ *= cfg_.shake_decay;

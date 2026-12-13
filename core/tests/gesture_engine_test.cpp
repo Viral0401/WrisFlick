@@ -138,11 +138,34 @@ TEST_F(Gestures, ClenchWindowAlsoClosesAfter150ms) {
   EXPECT_EQ(count(ev, WF_EVT_SELECT), 1);
 }
 
-// v0 bug (fix #3 pending): shake has no cooldown, so one shake deletes repeatedly.
-TEST_F(Gestures, ShakeDeletesRepeatedly_v0) {
-  // 25 m/s^2 adds 9 to the energy per sample; > 18 fires on every third sample.
-  const auto ev = accel({25.f, 25.f, 25.f, 25.f, 25.f, 25.f, 7.5f});
-  EXPECT_EQ(count(ev, WF_EVT_DELETE), 2);
+// Fix #3: one shake = one delete. v0 had no cooldown: 25 m/s^2 adds 9 to the
+// energy per sample, so a sustained shake fired on every third sample.
+TEST_F(Gestures, OneShakeIsOneDelete) {
+  const auto ev = accel({25.f, 25.f, 25.f, 25.f, 25.f, 25.f, 25.f, 25.f, 25.f, 7.5f});
+  EXPECT_EQ(count(ev, WF_EVT_DELETE), 1);
+}
+
+TEST_F(Gestures, NextShakeNeedsTheQuietPeriodFirst) {
+  ASSERT_EQ(count(accel({25.f, 25.f, 25.f}), WF_EVT_DELETE), 1);
+  // 200 ms calm (10 samples x 20 ms) < 300 ms: the next shake is the same one.
+  accel({kG, kG, kG, kG, kG, kG, kG, kG, kG, kG});
+  EXPECT_EQ(count(accel({25.f, 25.f, 25.f}), WF_EVT_DELETE), 0);
+  // 320 ms calm: a new shake deletes again.
+  accel({kG, kG, kG, kG, kG, kG, kG, kG, kG, kG, kG, kG, kG, kG, kG, kG});
+  EXPECT_EQ(count(accel({25.f, 25.f, 25.f}), WF_EVT_DELETE), 1);
+}
+
+TEST_F(Gestures, ShakeQuietPeriodIsConfigurable) {
+  wf_gesture_config c;
+  wf_gesture_config_default(&c);
+  c.shake_quiet_ns = 100 * kMs;
+  wf_gesture* quick = wf_gesture_create(&c);
+  std::swap(g, quick);
+  ASSERT_EQ(count(accel({25.f, 25.f, 25.f}), WF_EVT_DELETE), 1);
+  accel({kG, kG, kG, kG, kG, kG});  // 120 ms calm
+  EXPECT_EQ(count(accel({25.f, 25.f, 25.f}), WF_EVT_DELETE), 1);
+  std::swap(g, quick);
+  wf_gesture_destroy(quick);
 }
 
 // Fix #1: a window whose peak passes the shake threshold is a shake, not a

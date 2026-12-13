@@ -95,6 +95,7 @@ void wf_gesture_config_default(wf_gesture_config* out) {
   out->shake_thresh = 16.0f;
   out->shake_energy = 18.0f;
   out->shake_decay = 0.9f;
+  out->shake_quiet_ns = 300000000;
 }
 
 wf_gesture* wf_gesture_create(const wf_gesture_config* cfg) {

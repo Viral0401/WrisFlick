@@ -47,6 +47,8 @@ class GestureEngine {
 
   // Shake
   float shake_energy_ = 0.f;
+  bool shake_latched_ = false;      // a DELETE fired; waiting for calm (fix #3)
+  int64_t last_loud_ns_ = 0;        // last sample with |a| above shake_thresh
 };
 
 }  // namespace wrisflick

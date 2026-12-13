@@ -45,6 +45,8 @@ TEST(GestureConfig, DefaultsMatchTheKotlinPrototype) {
   EXPECT_EQ(c.shake_thresh, 16.0f);
   EXPECT_EQ(c.shake_energy, 18.0f);
   EXPECT_EQ(c.shake_decay, 0.9f);
+  // Added in 1C (not in the prototype): one shake = one delete.
+  EXPECT_EQ(c.shake_quiet_ns, 300000000);
   wf_gesture_config_default(nullptr);  // must not crash
 }
 
