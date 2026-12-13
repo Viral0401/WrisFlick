@@ -89,6 +89,18 @@ def clench_cooldown():
     return s
 
 
+def clench_cooldown_aimed():
+    """clench_cooldown with an aim first (since fix #7 a clench needs an aim)."""
+    s = Scenario("clench_cooldown_aimed", "Aim right then three clenches with the second inside the cooldown",
+                 seed=112, duration_s=3.5)
+    s.ui(0.5, "CALIBRATE")
+    s.hold(0.6).pose(0.8, roll_deg=RIGHT).hold(3.5).note(0.8, "expect AIM RIGHT")
+    s.clench(1.0).note(1.0, "expect SELECT")
+    s.clench(1.25).note(1.25, "inside cooldown: no event")
+    s.clench(1.9).note(1.9, "after cooldown: expect SELECT")
+    return s
+
+
 def shake_delete():
     s = Scenario("shake_delete", "Select one key then shake to delete",
                  seed=107, duration_s=4.0)
@@ -163,7 +175,8 @@ def gestures_before_calibration():
 
 ALL = [idle_neutral, aim_four_directions, aim_threshold_edges, aim_axis_dominance,
        clench_single_and_weak, clench_cooldown, shake_delete, type_hello_in,
-       shake_mid_word, aim_display_rotated, gestures_before_calibration]
+       shake_mid_word, aim_display_rotated, gestures_before_calibration,
+       clench_cooldown_aimed]
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO / "testdata" / "traces" / "synthetic"
