@@ -1,6 +1,5 @@
-// Typing state machine. C++ port of android/.../logic/TypingState.kt
-// (v0 behavior, exact, including known quirks such as delete_word also
-// clearing the word in progress).
+// Typing state machine. C++ port of android/.../logic/TypingState.kt.
+// Intentional changes from v0 are listed in docs/behavior-changes.md.
 #pragma once
 
 #include <cstdint>
@@ -33,7 +32,7 @@ class TextEngine {
   const TextState& state() const { return s_; }
 
   void select(int group, int64_t now_ms);  // clench: group 0..3 (clamped)
-  void delete_word(int64_t now_ms);        // shake
+  void delete_word(int64_t now_ms);        // shake: word in progress, else last word
   void cycle(int delta);                   // crown
   void commit(int64_t now_ms);             // tap
   void finish(int64_t now_ms);             // long press

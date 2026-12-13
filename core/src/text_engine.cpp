@@ -32,7 +32,17 @@ void TextEngine::select(int group, int64_t now_ms) {
 
 void TextEngine::delete_word(int64_t now_ms) {
   ensure_started(now_ms);
-  // Kotlin: typed.trimEnd().split(" ").dropLast(1).joinToString(" "),
+  s_.deletes += 1;
+  // Fix #2: a word in progress is cleared on its own; the committed text is
+  // only touched when nothing is in progress. (v0 did both at once.)
+  if (!s_.code.empty()) {
+    s_.code.clear();
+    s_.candidates.clear();
+    s_.selected = 0;
+    return;
+  }
+  // Remove the last committed word. Kotlin v0:
+  // typed.trimEnd().split(" ").dropLast(1).joinToString(" "),
   // i.e. everything before the last space of the trimmed text.
   std::string t = s_.typed;
   while (!t.empty() && (t.back() == ' ' || t.back() == '\t' || t.back() == '\n' ||
@@ -41,10 +51,6 @@ void TextEngine::delete_word(int64_t now_ms) {
   }
   const size_t last_space = t.rfind(' ');
   s_.typed = last_space == std::string::npos ? std::string() : t.substr(0, last_space);
-  s_.code.clear();
-  s_.candidates.clear();
-  s_.selected = 0;
-  s_.deletes += 1;
 }
 
 void TextEngine::cycle(int delta) {

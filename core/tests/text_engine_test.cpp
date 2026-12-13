@@ -106,16 +106,38 @@ TEST_F(TextActions, CycleWithoutCandidatesIsNoOp) {
   EXPECT_EQ(wf_text_selected(t), 0u);
 }
 
-// v0 quirk (fixed in the bug-fix step): a shake removes the previous word
-// AND throws away the word in progress.
-TEST_F(TextActions, DeleteWordRemovesLastWordAndClearsWordInProgress_v0) {
+// Fix #2: with a word in progress, delete clears only that word. (v0 also
+// removed the previous committed word, so correcting a typo lost good text.)
+TEST_F(TextActions, DeleteWithWordInProgressClearsOnlyThatWord) {
   type("BABBC");
   wf_text_commit(t, 0);
   type("BC");
   wf_text_delete_word(t, 0);
-  EXPECT_EQ(committed(), "");
+  EXPECT_EQ(committed(), "hello");
   EXPECT_EQ(code(), "");
+  EXPECT_EQ(wf_text_candidate_count(t), 0u);
   EXPECT_EQ(stats().deletes, 1);
+}
+
+TEST_F(TextActions, DeleteWithNothingInProgressRemovesLastCommittedWord) {
+  type("BABBC");
+  wf_text_commit(t, 0);
+  type("BC");
+  wf_text_cycle(t, 1);
+  wf_text_commit(t, 0);  // "hello in"
+  wf_text_delete_word(t, 0);
+  EXPECT_EQ(committed(), "hello");
+  wf_text_delete_word(t, 0);
+  EXPECT_EQ(committed(), "");
+  EXPECT_EQ(stats().deletes, 2);
+}
+
+TEST_F(TextActions, DeleteClearsSelectionOfWordInProgress) {
+  type("BC");
+  wf_text_cycle(t, 1);
+  wf_text_delete_word(t, 0);
+  EXPECT_EQ(wf_text_selected(t), 0u);
+  EXPECT_EQ(predicted(), "");
 }
 
 TEST_F(TextActions, DeleteWordOnEmptyTextStillCounts) {

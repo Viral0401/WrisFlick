@@ -184,7 +184,7 @@ void wf_text_destroy(wf_text* t);
 /** Clench: add the group `dir` to the word in progress. Ignores values outside 0..3. */
 void wf_text_select(wf_text* t, wf_direction dir, int64_t t_ns);
 
-/** Shake: delete the last committed word and clear the word in progress. */
+/** Shake: clear the word in progress if there is one, otherwise delete the last committed word. */
 void wf_text_delete_word(wf_text* t, int64_t t_ns);
 
 /** Crown/bezel: move the selected candidate by `delta` (wraps). No-op without candidates. */
