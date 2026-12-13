@@ -1,0 +1,43 @@
+# Xcode project for the Apple apps. Generate with:  xcodegen generate  (in apple/)
+# The .xcodeproj is generated, not committed: edit this file instead.
+name: WrisFlick
+options:
+  bundleIdPrefix: io.github.viral0401.wrisflick
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+packages:
+  TraceKit:
+    path: Packages/TraceKit
+
+targets:
+  # Records sensor traces on Apple Watch (phase 2.1).
+  RecorderWatch:
+    type: application
+    platform: watchOS
+    sources: [Recorder/Watch]
+    dependencies:
+      - package: TraceKit
+    info:
+      path: Recorder/Watch/Info.plist
+      properties:
+        CFBundleDisplayName: WF Recorder
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: io.github.viral0401.wrisflick.recorder
+        # Keeps motion updates running while the wrist is lowered.
+        WKBackgroundModes: [physical-therapy]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.viral0401.wrisflick.recorder.watchkitapp
+        PRODUCT_NAME: RecorderWatch
+    scheme: {}

@@ -21,3 +21,5 @@ __pycache__/
 .swiftpm/
 xcuserdata/
 DerivedData/
+/apple/*.xcodeproj/
+/apple/Config/Local.xcconfig

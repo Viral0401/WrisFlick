@@ -1,0 +1,5 @@
+// Code signing. Your Apple ID team goes in Local.xcconfig (gitignored), e.g.
+//   DEVELOPMENT_TEAM = ABCDE12345
+// Without it the apps still build for the simulator.
+CODE_SIGN_STYLE = Automatic
+#include? "Local.xcconfig"
