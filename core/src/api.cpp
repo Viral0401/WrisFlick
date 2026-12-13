@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "gesture_engine.hpp"
+#include "session.hpp"
 #include "text_engine.hpp"
 
 struct wf_gesture {
@@ -20,6 +21,13 @@ struct wf_gesture {
 
 struct wf_text {
   wrisflick::TextEngine engine;
+};
+
+struct wf_session {
+  explicit wf_session(const wf_gesture_config& cfg) : gesture(cfg) {}
+  wf_gesture gesture;  // borrowed out by wf_session_gesture
+  wf_text text;        // borrowed out by wf_session_text
+  wrisflick::SessionGlue glue;
 };
 
 namespace {
@@ -60,6 +68,19 @@ size_t copy_string(const wf_text* t, char* buf, size_t cap, F&& get) {
     return copy_out(get(t->engine), buf, cap);
   } catch (...) {
     return copy_out(std::string(), buf, cap);
+  }
+}
+
+// Text actions can allocate; on failure the engine state is unchanged and
+// the error is reported instead of an exception crossing into C.
+template <typename Feed>
+int session_feed(wf_session* s, wf_event* out, size_t cap, Feed&& feed) {
+  if (s == nullptr || !can_take_events(out, cap)) return WF_ERR_INVALID_ARG;
+  try {
+    const size_t n = feed();
+    return static_cast<int>(s->glue.apply(out, n, s->text.engine));
+  } catch (...) {
+    return WF_ERR_INTERNAL;
   }
 }
 
@@ -209,5 +230,43 @@ int wf_text_get_stats(const wf_text* t, wf_text_stats* out) {
 }
 
 double wf_text_wpm(const wf_text* t) { return t != nullptr ? t->engine.wpm() : 0.0; }
+
+/* ---------------------------------------------------------------- session */
+
+wf_session* wf_session_create(const wf_gesture_config* cfg) {
+  wf_gesture_config c;
+  if (cfg != nullptr) {
+    c = *cfg;
+  } else {
+    wf_gesture_config_default(&c);
+  }
+  return new (std::nothrow) wf_session(c);
+}
+
+void wf_session_destroy(wf_session* s) { delete s; }
+
+wf_gesture* wf_session_gesture(wf_session* s) { return s != nullptr ? &s->gesture : nullptr; }
+
+wf_text* wf_session_text(wf_session* s) { return s != nullptr ? &s->text : nullptr; }
+
+void wf_session_calibrate(wf_session* s) {
+  if (s != nullptr) s->glue.calibrate(s->gesture.engine);
+}
+
+int wf_session_is_calibrated(const wf_session* s) {
+  return s != nullptr && s->glue.calibrated() ? 1 : 0;
+}
+
+wf_direction wf_session_aim(const wf_session* s) { return s != nullptr ? s->glue.aim() : WF_DIR_NONE; }
+
+int wf_session_feed_rotation(wf_session* s, int64_t t_ns, float qx, float qy, float qz, float qw,
+                             wf_event* out, size_t cap) {
+  return session_feed(s, out, cap, [&] { return s->gesture.engine.on_rotation(t_ns, qx, qy, qz, qw, out); });
+}
+
+int wf_session_feed_accel(wf_session* s, int64_t t_ns, float ax, float ay, float az,
+                          wf_event* out, size_t cap) {
+  return session_feed(s, out, cap, [&] { return s->gesture.engine.on_accel(t_ns, ax, ay, az, out); });
+}
 
 }  // extern "C"

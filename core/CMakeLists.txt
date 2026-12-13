@@ -46,6 +46,7 @@ add_library(wrisflick STATIC
   src/text_engine.cpp
   src/orientation.cpp
   src/gesture_engine.cpp
+  src/session.cpp
 )
 add_library(wrisflick::wrisflick ALIAS wrisflick)
 

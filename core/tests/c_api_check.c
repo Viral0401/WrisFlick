@@ -38,6 +38,17 @@ int main(void) {
   if (wf_text_get_stats(t, &stats) != WF_OK) failures++;
   wf_text_destroy(t);
 
+  {
+    wf_session* s = wf_session_create(NULL);
+    if (s == NULL) return 1;
+    wf_session_calibrate(s);
+    if (wf_session_is_calibrated(s) != 1) failures++;
+    if (wf_session_feed_accel(s, 0, 0.0f, 0.0f, 9.81f, events, WF_MAX_EVENTS_PER_SAMPLE) < 0) failures++;
+    if (wf_session_text(s) == NULL || wf_session_gesture(s) == NULL) failures++;
+    wf_text_commit(wf_session_text(s), 0);  /* borrowed handle: never destroyed directly */
+    wf_session_destroy(s);
+  }
+
   if (failures != 0) fprintf(stderr, "c_api_check: %d failure(s)\n", failures);
   return failures == 0 ? 0 : 1;
 }

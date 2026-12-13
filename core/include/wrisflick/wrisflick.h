@@ -263,6 +263,65 @@ int wf_text_get_stats(const wf_text* t, wf_text_stats* out);
 /** Words per minute: ((chars - 1) / seconds) * 12, or 0 if undefined. */
 double wf_text_wpm(const wf_text* t);
 
+/* ====================================================================== */
+/* Session                                                                 */
+/* ====================================================================== */
+
+/*
+ * A session is what a watch app actually uses: one gesture engine, one text
+ * engine, and the small amount of logic between them that every platform
+ * would otherwise re-implement:
+ *   - calibration state,
+ *   - the highlighted (aimed) group,
+ *   - turning gesture events into text actions: SELECT types the highlighted
+ *     group, DELETE deletes, AIM moves the highlight.
+ * Screens and navigation (consent, instructions, survey) stay in the app.
+ *
+ * Typical use:
+ *   wf_session* s = wf_session_create(NULL);
+ *   wf_session_calibrate(s);                         // on the calibration tap
+ *   n = wf_session_feed_accel(s, t, ax, ay, az, ev, WF_MAX_EVENTS_PER_SAMPLE);
+ *   ... react to ev[0..n) (haptics, ring highlight); text is already updated
+ *   wf_text_commit(wf_session_text(s), t);           // on tap
+ *   wf_session_destroy(s);
+ */
+typedef struct wf_session wf_session; /* opaque */
+
+/** Create a session. `cfg` NULL means defaults. NULL on failure. */
+wf_session* wf_session_create(const wf_gesture_config* cfg);
+
+/** Destroy a session and both of its engines. NULL is a no-op. */
+void wf_session_destroy(wf_session* s);
+
+/**
+ * The session's engines. Borrowed: owned by the session and valid until
+ * wf_session_destroy; never pass them to wf_gesture_destroy/wf_text_destroy.
+ * Use them for orientation, text getters and UI actions (commit, cycle,
+ * finish). Feed samples through the session, not the gesture engine, or
+ * the text won't be updated.
+ */
+wf_gesture* wf_session_gesture(wf_session* s);
+wf_text* wf_session_text(wf_session* s);
+
+/** The calibration tap: current pose becomes neutral. */
+void wf_session_calibrate(wf_session* s);
+
+/** 1 after wf_session_calibrate, else 0. */
+int wf_session_is_calibrated(const wf_session* s);
+
+/** The highlighted group, or WF_DIR_NONE. */
+wf_direction wf_session_aim(const wf_session* s);
+
+/**
+ * Feed samples. Same contract as wf_gesture_feed_*, but the returned events
+ * have already been applied to the text engine; events the session ignored
+ * are not returned.
+ */
+int wf_session_feed_rotation(wf_session* s, int64_t t_ns, float qx, float qy, float qz, float qw,
+                             wf_event* out, size_t cap);
+int wf_session_feed_accel(wf_session* s, int64_t t_ns, float ax, float ay, float az,
+                          wf_event* out, size_t cap);
+
 #ifdef __cplusplus
 } /* extern "C" */
 #endif

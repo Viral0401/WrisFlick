@@ -5,9 +5,10 @@
 //   wf_replay <in.trace.csv> <out.csv>                          full replay
 //   wf_replay <in.trace.csv> <out.csv> --gestures-from <exp>    text engine only
 //
-// Full replay: every sensor sample goes to the C++ gesture engine, its
-// events drive the C++ text engine, and every output row (AIM, ORI, SELECT,
-// DELETE, STATE, SUMMARY) is produced by C++.
+// Full replay: every sensor sample goes through a wf_session (gesture
+// engine -> session rules -> text engine), exactly as the watch apps use the
+// core, and every output row (AIM, ORI, SELECT, DELETE, STATE, SUMMARY) is
+// produced by C++.
 //
 // Text-only (--gestures-from): AIM/SELECT/DELETE/ORI rows are copied from a
 // Kotlin expected file instead of computed, so a failure can be pinned on the
@@ -98,11 +99,10 @@ class Replay {
   // `kotlin_gestures` set => text-only mode.
   Replay(std::optional<std::vector<Row>> kotlin_gestures, const std::string& trace_name,
          const wf_gesture_config& cfg)
-      : kotlin_(std::move(kotlin_gestures)),
-        gesture_(wf_gesture_create(&cfg), wf_gesture_destroy),
-        text_(wf_text_create(), wf_text_destroy) {
-    if (!gesture_ || !text_) throw std::runtime_error("engine creation failed");
-    last_ = snapshot(text_.get());
+      : kotlin_(std::move(kotlin_gestures)), session_(wf_session_create(&cfg), wf_session_destroy) {
+    if (!session_) throw std::runtime_error("wf_session_create failed");
+    text_ = wf_session_text(session_.get());
+    last_ = snapshot(text_);
     out_ += "# wrisflick-expected v1\n# trace=" + trace_name + "\n# producer=cpp-core\n";
     out_ += "t_ns,event,a0,a1,a2,a3\n";
   }
@@ -144,46 +144,38 @@ class Replay {
   }
 
  private:
-  // ---- full mode: C++ gesture engine -----------------------------------
+  // ---- full mode: everything through the wf_session ---------------------
   void rotation(const Row& r) {
     wf_event ev[WF_MAX_EVENTS_PER_SAMPLE];
-    const int n = wf_gesture_feed_rotation(gesture_.get(), t_, to_float(r, 2), to_float(r, 3),
+    const int n = wf_session_feed_rotation(session_.get(), t_, to_float(r, 2), to_float(r, 3),
                                            to_float(r, 4), to_float(r, 5), ev, WF_MAX_EVENTS_PER_SAMPLE);
     handle(ev, n);
     wf_orientation o;
-    wf_gesture_orientation(gesture_.get(), &o);
+    wf_gesture_orientation(wf_session_gesture(session_.get()), &o);
     row("ORI", {fmt(o.pitch), fmt(o.roll), fmt(o.pitch_smoothed), fmt(o.roll_smoothed)});
   }
 
   void acceleration(const Row& r) {
     wf_event ev[WF_MAX_EVENTS_PER_SAMPLE];
-    const int n = wf_gesture_feed_accel(gesture_.get(), t_, to_float(r, 2), to_float(r, 3),
+    const int n = wf_session_feed_accel(session_.get(), t_, to_float(r, 2), to_float(r, 3),
                                         to_float(r, 4), ev, WF_MAX_EVENTS_PER_SAMPLE);
     handle(ev, n);
   }
 
+  // The session has already applied these events to the text engine; write
+  // them out, then the resulting state. (Since fix #1 one sample can't both
+  // SELECT and DELETE, so one STATE row per sample matches the reference.)
   void handle(const wf_event* ev, int n) {
     if (n < 0) throw std::runtime_error("feed failed with status " + std::to_string(n));
     for (int i = 0; i < n; ++i) {
       switch (ev[i].type) {
-        case WF_EVT_AIM:
-          hi_ = ev[i].dir;  // the app highlights the aimed group
-          row("AIM", {dir_name(ev[i].dir), std::to_string(ev[i].dir)});
-          break;
-        case WF_EVT_SELECT:
-          row("SELECT", {});
-          wf_text_select(text_.get(), hi_, t_);
-          emit_state_if_changed();
-          break;
-        case WF_EVT_DELETE:
-          row("DELETE", {});
-          wf_text_delete_word(text_.get(), t_);
-          emit_state_if_changed();
-          break;
-        default:
-          throw std::runtime_error("unknown event type " + std::to_string(ev[i].type));
+        case WF_EVT_AIM: row("AIM", {dir_name(ev[i].dir), std::to_string(ev[i].dir)}); break;
+        case WF_EVT_SELECT: row("SELECT", {}); break;
+        case WF_EVT_DELETE: row("DELETE", {}); break;
+        default: throw std::runtime_error("unknown event type " + std::to_string(ev[i].type));
       }
     }
+    emit_state_if_changed();
   }
 
   // ---- text-only mode: gesture rows from the Kotlin file ---------------
@@ -199,8 +191,8 @@ class Replay {
       for (size_t i = 0; i < g.f.size(); ++i) out_ += (i ? "," : "") + g.f[i];
       out_ += '\n';
       if (e == "AIM") hi_ = std::stoi(g.f[3]);
-      if (e == "SELECT") { wf_text_select(text_.get(), hi_, t_); emit_state_if_changed(); }
-      if (e == "DELETE") { wf_text_delete_word(text_.get(), t_); emit_state_if_changed(); }
+      if (e == "SELECT") { wf_text_select(text_, hi_, t_); emit_state_if_changed(); }
+      if (e == "DELETE") { wf_text_delete_word(text_, t_); emit_state_if_changed(); }
     }
   }
 
@@ -212,17 +204,17 @@ class Replay {
   void ui(const std::string& action, const std::string& arg) {
     if (action == "CALIBRATE") {
       if (screen_ == Screen::Done) return;
-      wf_gesture_calibrate(gesture_.get());  // also a plain recalibration while typing
+      wf_session_calibrate(session_.get());  // also a plain recalibration while typing
       if (screen_ == Screen::Calibration) screen_ = Screen::Typing;
       return;
     }
     if (screen_ != Screen::Typing) return;
     if (action == "TAP") {
-      wf_text_commit(text_.get(), t_);
+      wf_text_commit(text_, t_);
     } else if (action == "CROWN") {
-      wf_text_cycle(text_.get(), std::stoi(arg) > 0 ? 1 : -1);
+      wf_text_cycle(text_, std::stoi(arg) > 0 ? 1 : -1);
     } else if (action == "LONG_PRESS") {
-      wf_text_finish(text_.get(), t_);
+      wf_text_finish(text_, t_);
       screen_ = Screen::Done;
     }
     emit_state_if_changed();
@@ -236,7 +228,7 @@ class Replay {
   }
 
   void emit_state_if_changed() {
-    Snapshot now = snapshot(text_.get());
+    Snapshot now = snapshot(text_);
     if (now == last_) return;
     last_ = std::move(now);
     std::string cands;
@@ -246,11 +238,11 @@ class Replay {
 
   std::optional<std::vector<Row>> kotlin_;
   size_t cursor_ = 0;
-  std::unique_ptr<wf_gesture, void (*)(wf_gesture*)> gesture_;
-  std::unique_ptr<wf_text, void (*)(wf_text*)> text_;
+  std::unique_ptr<wf_session, void (*)(wf_session*)> session_;
+  wf_text* text_ = nullptr;  // borrowed from session_
   Snapshot last_;
   Screen screen_ = Screen::Calibration;
-  wf_direction hi_ = WF_DIR_UP;  // v0: the ring highlights UP before any aim
+  wf_direction hi_ = WF_DIR_UP;  // text-only mode: highlight from Kotlin AIM rows (v0 starts on UP)
   long long t_ = 0;
   std::string out_;
 };
