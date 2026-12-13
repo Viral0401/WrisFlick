@@ -52,6 +52,7 @@ TEST(GestureConfig, DefaultsMatchTheKotlinPrototype) {
   EXPECT_EQ(c.orient_ref_ns, 10000000);
   EXPECT_EQ(c.shake_ref_ns, 20000000);
   EXPECT_EQ(c.max_sample_gap_ns, 25000000);
+  EXPECT_EQ(c.display_rotation, 0);
   wf_gesture_config_default(nullptr);  // must not crash
 }
 

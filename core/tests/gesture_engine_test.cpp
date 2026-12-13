@@ -274,3 +274,70 @@ TEST_F(Gestures, GapClampAppliesToShakeEnergy) {
   // One loud sample after a 5 s pause counts as 25 ms: (30-16) * 1.25 = 17.5 < 18.
   EXPECT_EQ(count(accel({30.f}, 5000 * kMs), WF_EVT_DELETE), 0);
 }
+
+// ---- Fix #5: aim directions are relative to the screen as drawn -------------
+
+namespace {
+std::vector<wf_direction> aims(const std::vector<wf_event>& ev) {
+  std::vector<wf_direction> out;
+  for (const auto& e : ev) if (e.type == WF_EVT_AIM) out.push_back(e.dir);
+  return out;
+}
+}  // namespace
+
+// With the UI turned 180 degrees relative to the sensor axes, a physical tilt
+// that is "up" for the device is "down" on screen, and left/right swap too.
+TEST_F(Gestures, RotatedDisplayReversesAllFourDirections) {
+  wf_gesture_config c;
+  wf_gesture_config_default(&c);
+  c.display_rotation = 180;
+  wf_gesture* rotated = wf_gesture_create(&c);
+  std::swap(g, rotated);
+  pose(0, 0);
+  wf_gesture_calibrate(g);
+  std::vector<wf_event> all;
+  for (auto [p, r] : {std::pair{-10, 0}, {0, 10}, {10, 0}, {0, -10}}) {
+    auto ev = pose(p, r);
+    all.insert(all.end(), ev.begin(), ev.end());
+  }
+  std::swap(g, rotated);
+  wf_gesture_destroy(rotated);
+  EXPECT_EQ(aims(all), (std::vector<wf_direction>{WF_DIR_DOWN, WF_DIR_LEFT, WF_DIR_UP, WF_DIR_RIGHT}));
+}
+
+// Same samples into a normal and a rotated engine: the rotated engine's
+// angles are exactly the negation (raw and smoothed).
+TEST_F(Gestures, RotatedDisplayNegatesPitchAndRollExactly) {
+  wf_gesture_config c;
+  wf_gesture_config_default(&c);
+  c.display_rotation = 180;
+  wf_gesture* rotated = wf_gesture_create(&c);
+  pose(-10, 5, 3);
+  wf_orientation normal;
+  wf_gesture_orientation(g, &normal);
+  std::swap(g, rotated);
+  t = 0;
+  pose(-10, 5, 3);
+  wf_orientation flipped;
+  wf_gesture_orientation(g, &flipped);
+  std::swap(g, rotated);
+  wf_gesture_destroy(rotated);
+  EXPECT_EQ(flipped.pitch, -normal.pitch);
+  EXPECT_EQ(flipped.roll, -normal.roll);
+  EXPECT_EQ(flipped.pitch_smoothed, -normal.pitch_smoothed);
+  EXPECT_EQ(flipped.roll_smoothed, -normal.roll_smoothed);
+}
+
+TEST_F(Gestures, UnknownDisplayRotationCountsAsZero) {
+  wf_gesture_config c;
+  wf_gesture_config_default(&c);
+  c.display_rotation = 90;
+  wf_gesture* odd = wf_gesture_create(&c);
+  std::swap(g, odd);
+  pose(0, 0);
+  wf_gesture_calibrate(g);
+  const auto ev = pose(-10, 0);
+  std::swap(g, odd);
+  wf_gesture_destroy(odd);
+  EXPECT_EQ(aims(ev), (std::vector<wf_direction>{WF_DIR_UP}));
+}

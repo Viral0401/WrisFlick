@@ -124,6 +124,13 @@ typedef struct wf_gesture_config {
   int64_t shake_ref_ns;      /* interval shake energy/decay refer to         20 ms */
   int64_t max_sample_gap_ns; /* longer intervals (e.g. after a pause) count
                                 as this long, so one late sample can't jump  25 ms */
+
+  /* Screen orientation */
+  int32_t display_rotation;  /* 0 or 180: how the UI is drawn relative to the
+                                sensor axes (watchOS turns the UI 180 degrees
+                                when the crown side is switched). Aim
+                                directions are screen-relative. Any other
+                                value counts as 0.                              0 */
 } wf_gesture_config;
 
 /** Fill `out` with the defaults above. No-op if out is NULL. */

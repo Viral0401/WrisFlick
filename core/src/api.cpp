@@ -99,6 +99,7 @@ void wf_gesture_config_default(wf_gesture_config* out) {
   out->orient_ref_ns = 10000000;
   out->shake_ref_ns = 20000000;
   out->max_sample_gap_ns = 25000000;
+  out->display_rotation = 0;
 }
 
 wf_gesture* wf_gesture_create(const wf_gesture_config* cfg) {

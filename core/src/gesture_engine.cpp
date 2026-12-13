@@ -39,7 +39,14 @@ void GestureEngine::calibrate() {
 
 size_t GestureEngine::on_rotation(int64_t t_ns, float qx, float qy, float qz, float qw,
                                   wf_event* out) {
-  const PitchRoll raw = pitch_roll_from_quaternion(qx, qy, qz, qw);
+  PitchRoll raw = pitch_roll_from_quaternion(qx, qy, qz, qw);
+  // Fix #5: directions are relative to the screen as drawn. A UI turned 180
+  // degrees about the screen normal maps device "up" (x, y, z) to (-x, -y, z),
+  // which negates both pitch = asin(-up_y) and roll = atan2(-up_x, up_z) exactly.
+  if (cfg_.display_rotation == 180) {
+    raw.pitch = -raw.pitch;
+    raw.roll = -raw.roll;
+  }
   ori_.pitch = raw.pitch;
   ori_.roll = raw.roll;
 
