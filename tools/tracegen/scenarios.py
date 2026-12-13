@@ -118,8 +118,27 @@ def type_hello_in():
     return s
 
 
+def shake_mid_word():
+    """A short shake (one DELETE even in v0) while a word is in progress."""
+    s = Scenario("shake_mid_word", "Commit hello then start another word and shake once",
+                 seed=109, duration_s=9.0)
+    s.ui(0.5, "CALIBRATE")
+    s.hold(1.0).pose(1.2, roll_deg=RIGHT).clench(1.5).note(1.5, "h")
+    s.hold(1.9).pose(2.1, pitch_deg=UP).clench(2.4).note(2.4, "e")
+    s.hold(2.7).pose(2.9, roll_deg=RIGHT).clench(3.2).note(3.2, "l")
+    s.clench(3.7).note(3.7, "l")
+    s.hold(4.0).pose(4.2, pitch_deg=DOWN).clench(4.5).note(4.5, "o")
+    s.ui(5.0, "TAP").note(5.0, "commit hello")
+    s.hold(5.4).pose(5.6, roll_deg=RIGHT).clench(5.9).note(5.9, "g")
+    s.hold(6.2).pose(6.4, pitch_deg=DOWN).clench(6.7).note(6.7, "o: word in progress")
+    s.hold(7.0).pose(7.2)
+    s.shake(7.5, dur=0.2, amp=20.0).note(7.5, "one DELETE: should clear only the word in progress")
+    return s
+
+
 ALL = [idle_neutral, aim_four_directions, aim_threshold_edges, aim_axis_dominance,
-       clench_single_and_weak, clench_cooldown, shake_delete, type_hello_in]
+       clench_single_and_weak, clench_cooldown, shake_delete, type_hello_in,
+       shake_mid_word]
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO / "testdata" / "traces" / "synthetic"

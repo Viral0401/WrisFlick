@@ -6,4 +6,5 @@ dccec677b87d3cadc680db3309319839cb99c9b5eb587b43fe0eb0733d79250d  ./traces/synth
 a950b9ca95a955a2a41edc1bfeb51d399bfad90fe35bd0a6860491b75e31d60d  ./traces/synthetic/clench_single_and_weak.expected.csv
 a29bc48cd992c6e372f1accca9e7103288c97e91e19817c28f28476e8b4efe3e  ./traces/synthetic/idle_neutral.expected.csv
 9d42221f17171841c50a180321a8e71518831271fcdeec2d84a415c429aabe3c  ./traces/synthetic/shake_delete.expected.csv
+078c56c9fb39bf2b1eaf7f0d42f822b17bff7aef79fdef3fa2d4ccd218fd4a30  ./traces/synthetic/shake_mid_word.expected.csv
 6bb5839c1035031dd3b8343b03bc29c09e74ce755dd8e21755c0769844dd67a5  ./traces/synthetic/type_hello_in.expected.csv

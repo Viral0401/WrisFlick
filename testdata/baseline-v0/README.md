@@ -9,6 +9,11 @@ before any bug was fixed. They record "v0 behavior" exactly, bugs included.
 - `decoder/candidates.csv`: v0 decoder answers for all 21,844 codes
 - `SHA256SUMS`: checksums; CI fails if any file here changes
 
+**Adding a trace:** a new trace gets its v0 file when it is added, written by
+the Kotlin reference (`reference.sh --out DIR`), whose logic is still the
+prototype's, and its checksum is appended to `SHA256SUMS`. Once added, a
+baseline file never changes.
+
 What they're for:
 1. **Kotlin reference check:** `tools/kotlin-reference/reference.sh` must still reproduce
    these files. The Kotlin code is not fixed in 1C, so it stays v0 until the
