@@ -18,6 +18,20 @@ wf_event make_event(wf_event_type type, int64_t t_ns, wf_direction dir = WF_DIR_
 
 }  // namespace
 
+double GestureEngine::interval_ratio(int64_t t_ns, int64_t ref_ns, bool& have_last,
+                                     int64_t& last_ns) const {
+  double ratio = 1.0;
+  if (have_last && ref_ns > 0) {
+    // Out-of-order or duplicate timestamps count as no time; a long gap
+    // (e.g. the app was paused) counts as at most max_sample_gap_ns.
+    const int64_t dt = std::clamp<int64_t>(t_ns - last_ns, 0, cfg_.max_sample_gap_ns);
+    ratio = static_cast<double>(dt) / static_cast<double>(ref_ns);
+  }
+  have_last = true;
+  last_ns = t_ns;
+  return ratio;
+}
+
 void GestureEngine::calibrate() {
   base_pitch_ = ori_.pitch_smoothed;
   base_roll_ = ori_.roll_smoothed;
@@ -29,14 +43,20 @@ size_t GestureEngine::on_rotation(int64_t t_ns, float qx, float qy, float qz, fl
   ori_.pitch = raw.pitch;
   ori_.roll = raw.roll;
 
-  // Exponential moving average; Kotlin: s += ALPHA * (raw - s)
+  const double ratio = interval_ratio(t_ns, cfg_.orient_ref_ns, have_last_rot_, last_rot_ns_);
+
+  // Exponential moving average; Kotlin: s += ALPHA * (raw - s).
+  // Fix #4: ALPHA is per orient_ref_ns, so a sample after `ratio` reference
+  // intervals uses 1 - (1 - ALPHA)^ratio (exactly ALPHA when ratio == 1).
   if (!orient_init_) {
     ori_.pitch_smoothed = raw.pitch;
     ori_.roll_smoothed = raw.roll;
     orient_init_ = true;
   } else {
-    ori_.pitch_smoothed += cfg_.orient_alpha * (raw.pitch - ori_.pitch_smoothed);
-    ori_.roll_smoothed += cfg_.orient_alpha * (raw.roll - ori_.roll_smoothed);
+    const float alpha = static_cast<float>(
+        1.0 - std::pow(1.0 - static_cast<double>(cfg_.orient_alpha), ratio));
+    ori_.pitch_smoothed += alpha * (raw.pitch - ori_.pitch_smoothed);
+    ori_.roll_smoothed += alpha * (raw.roll - ori_.roll_smoothed);
   }
 
   const float d_pitch = ori_.pitch_smoothed - base_pitch_;
@@ -68,6 +88,8 @@ size_t GestureEngine::on_rotation(int64_t t_ns, float qx, float qy, float qz, fl
 
 size_t GestureEngine::on_accel(int64_t t_ns, float ax, float ay, float az, wf_event* out) {
   size_t n = 0;
+  // Fix #4: shake energy and decay are per shake_ref_ns (1.0 at the reference rate).
+  const double ratio = interval_ratio(t_ns, cfg_.shake_ref_ns, have_last_acc_, last_acc_ns_);
   // Kotlin's sqrt(Float) widens to double, takes the root, narrows to float;
   // the sum of squares is evaluated in float, left to right.
   const float sum = ax * ax + ay * ay + az * az;
@@ -106,14 +128,14 @@ size_t GestureEngine::on_accel(int64_t t_ns, float ax, float ay, float az, wf_ev
   }
 
   if (loud) {
-    shake_energy_ += (a_mag - cfg_.shake_thresh);
+    shake_energy_ += (a_mag - cfg_.shake_thresh) * static_cast<float>(ratio);
     if (shake_energy_ > cfg_.shake_energy) {
       out[n++] = make_event(WF_EVT_DELETE, t_ns);
       shake_energy_ = 0.f;
       shake_latched_ = true;
     }
   } else {
-    shake_energy_ *= cfg_.shake_decay;
+    shake_energy_ *= static_cast<float>(std::pow(static_cast<double>(cfg_.shake_decay), ratio));
   }
   return n;
 }

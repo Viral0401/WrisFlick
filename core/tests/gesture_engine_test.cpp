@@ -21,7 +21,8 @@ class Gestures : public ::testing::Test {
 
   // Pitch/roll pose as a quaternion: rotation about X gives pitch = -angle,
   // rotation about Y gives roll = +angle (see orientation_test.cpp).
-  std::vector<wf_event> pose(double pitch_deg, double roll_deg, int samples = 30) {
+  std::vector<wf_event> pose(double pitch_deg, double roll_deg, int samples = 30,
+                             int64_t step = 10 * kMs) {
     const double ax = -pitch_deg * kDeg, ay = roll_deg * kDeg;
     // Compose X then Y rotations (small angles; order doesn't matter here).
     const double cx = std::cos(ax / 2), sx = std::sin(ax / 2), cy = std::cos(ay / 2), sy = std::sin(ay / 2);
@@ -29,7 +30,7 @@ class Gestures : public ::testing::Test {
     const float qz = static_cast<float>(-sx * sy), qw = static_cast<float>(cx * cy);
     std::vector<wf_event> all;
     for (int i = 0; i < samples; ++i) {
-      t += 10 * kMs;
+      t += step;
       wf_event ev[WF_MAX_EVENTS_PER_SAMPLE];
       const int n = wf_gesture_feed_rotation(g, t, qx, qy, qz, qw, ev, WF_MAX_EVENTS_PER_SAMPLE);
       EXPECT_GE(n, 0);
@@ -38,11 +39,11 @@ class Gestures : public ::testing::Test {
     return all;
   }
 
-  // Accelerometer samples of the given magnitudes along +Z, 20 ms apart.
-  std::vector<wf_event> accel(std::initializer_list<float> mags) {
+  // Accelerometer samples of the given magnitudes along +Z, `step` apart.
+  std::vector<wf_event> accel(std::initializer_list<float> mags, int64_t step = 20 * kMs) {
     std::vector<wf_event> all;
     for (float m : mags) {
-      t += 20 * kMs;
+      t += step;
       wf_event ev[WF_MAX_EVENTS_PER_SAMPLE];
       const int n = wf_gesture_feed_accel(g, t, 0.f, 0.f, m, ev, WF_MAX_EVENTS_PER_SAMPLE);
       EXPECT_GE(n, 0);
@@ -194,4 +195,82 @@ TEST_F(Gestures, CustomConfigIsUsed) {
   EXPECT_EQ(pose(-20, 0).size(), 1u);
   std::swap(g, strict);
   wf_gesture_destroy(strict);
+}
+
+// ---- Fix #4: filters depend on time, not on sample count -------------------
+
+float smoothed_pitch(wf_gesture* g) {
+  wf_orientation o;
+  wf_gesture_orientation(g, &o);
+  return o.pitch_smoothed;
+}
+
+// At the reference interval (10 ms) the smoothing is exactly v0's 0.25.
+TEST_F(Gestures, SmoothingAtReferenceIntervalIsExactlyV0) {
+  pose(0, 0, 1);
+  pose(-10, 0, 1);
+  wf_orientation o;
+  wf_gesture_orientation(g, &o);
+  EXPECT_EQ(o.pitch_smoothed, 0.25f * (o.pitch - 0.f));
+}
+
+// One sample 20 ms after the last moves as far as two 10 ms samples would:
+// 1 - 0.75^2 = 0.4375 of the way (v0 moved 0.25 per sample regardless of time).
+TEST_F(Gestures, SmoothingScalesWithTheSampleInterval) {
+  pose(0, 0, 1);
+  pose(-10, 0, 1, 20 * kMs);
+  EXPECT_NEAR(smoothed_pitch(g), 0.4375 * (-10 * kDeg), 1e-6);
+}
+
+// The same motion sampled at 50 Hz and 100 Hz gives the same smoothed angle.
+TEST_F(Gestures, SmoothingIsTheSameAt50HzAnd100Hz) {
+  pose(0, 0, 1);
+  pose(-10, 0, 10, 10 * kMs);  // 100 ms at 100 Hz
+  const float at100 = smoothed_pitch(g);
+
+  wf_gesture* other = wf_gesture_create(nullptr);
+  std::swap(g, other);
+  t = 0;
+  pose(0, 0, 1);
+  pose(-10, 0, 5, 20 * kMs);  // 100 ms at 50 Hz
+  const float at50 = smoothed_pitch(g);
+  std::swap(g, other);
+  wf_gesture_destroy(other);
+  EXPECT_NEAR(at100, at50, 1e-6);
+}
+
+// After a pause, one late sample counts for at most max_sample_gap_ns (25 ms):
+// it moves the filter 1 - 0.75^2.5 = 51% of the way, not all the way.
+TEST_F(Gestures, LongGapIsClampedSoOneLateSampleCannotJump) {
+  pose(0, 0, 1);
+  pose(-10, 0, 1, 5000 * kMs);  // app paused for 5 s
+  EXPECT_NEAR(smoothed_pitch(g), (1.0 - std::pow(0.75, 2.5)) * (-10 * kDeg), 1e-6);
+}
+
+TEST_F(Gestures, DuplicateTimestampContributesNothing) {
+  pose(0, 0, 1);
+  pose(-10, 0, 1, 0);
+  EXPECT_EQ(smoothed_pitch(g), 0.f);
+}
+
+// Shake energy accumulates per unit time. At 100 Hz, 30 ms of 25 m/s^2 is
+// 1.5 reference intervals of energy (13.5 < 18): no DELETE. v0 counted
+// samples, so the same 30 ms at 100 Hz (3 samples, 27) deleted.
+TEST_F(Gestures, ShakeEnergyDependsOnTimeNotSampleCount) {
+  accel({kG}, 10 * kMs);
+  EXPECT_EQ(count(accel({25.f, 25.f, 25.f}, 10 * kMs), WF_EVT_DELETE), 0);
+}
+
+TEST_F(Gestures, ShakeFiresAfterTheSameTimeAt50HzAnd100Hz) {
+  // 25 m/s^2 adds 9 per 20 ms, so the energy passes 18 after 60 ms at either rate
+  // (v0 at 100 Hz fired after 30 ms).
+  accel({kG}, 10 * kMs);
+  auto ev = accel({25.f, 25.f, 25.f, 25.f, 25.f}, 10 * kMs);  // 50 ms: 22.5 > 18
+  EXPECT_EQ(count(ev, WF_EVT_DELETE), 1);
+}
+
+TEST_F(Gestures, GapClampAppliesToShakeEnergy) {
+  accel({kG});
+  // One loud sample after a 5 s pause counts as 25 ms: (30-16) * 1.25 = 17.5 < 18.
+  EXPECT_EQ(count(accel({30.f}, 5000 * kMs), WF_EVT_DELETE), 0);
 }

@@ -89,11 +89,17 @@ enum {
 
 /**
  * Tunables. wf_gesture_config_default() returns the values the Wear OS
- * prototype shipped with. All angles in radians, accelerations in m/s^2.
+ * prototype shipped with, plus defaults for fields added in the 1C fixes.
+ * All angles in radians, accelerations in m/s^2, times in nanoseconds.
+ *
+ * Filters are time-based: orient_alpha, shake_decay and the shake energy are
+ * defined per reference interval (orient_ref_ns, shake_ref_ns) and scaled by
+ * each sample's actual interval, so the behavior doesn't depend on the
+ * sensor rate. At the reference intervals they equal the prototype exactly.
  */
 typedef struct wf_gesture_config {
   /* Orientation -> aim */
-  float orient_alpha;      /* EMA weight of each new sample (0..1]           0.25 */
+  float orient_alpha;      /* EMA weight per orient_ref_ns (0..1]            0.25 */
   float aim_thresh_pitch;  /* pitch change that selects UP/DOWN               0.12 */
   float aim_thresh_roll;   /* roll change that selects LEFT/RIGHT             0.12 */
   float aim_dead_zone;     /* below this on both axes, keep the current aim   0.06 */
@@ -106,11 +112,18 @@ typedef struct wf_gesture_config {
   int64_t clench_cooldown_ns; /* quiet time after a SELECT                 300 ms */
 
   /* Shake -> DELETE */
-  float shake_thresh;      /* |a| above this adds (|a| - thresh) to energy    16.0 */
+  float shake_thresh;      /* |a| above this adds (|a| - thresh) per
+                              shake_ref_ns to the energy                     16.0 */
   float shake_energy;      /* energy above this fires DELETE                  18.0 */
-  float shake_decay;       /* energy multiplier per quiet accel sample         0.9 */
+  float shake_decay;       /* energy multiplier per quiet shake_ref_ns         0.9 */
   int64_t shake_quiet_ns;  /* after a DELETE, calm time (no |a| above
                               shake_thresh) before another shake counts  300 ms */
+
+  /* Sample timing */
+  int64_t orient_ref_ns;     /* interval orient_alpha refers to              10 ms */
+  int64_t shake_ref_ns;      /* interval shake energy/decay refer to         20 ms */
+  int64_t max_sample_gap_ns; /* longer intervals (e.g. after a pause) count
+                                as this long, so one late sample can't jump  25 ms */
 } wf_gesture_config;
 
 /** Fill `out` with the defaults above. No-op if out is NULL. */

@@ -6,6 +6,10 @@
 // operation order; the library is built with -ffp-contract=off and without
 // fast-math, so results match the JVM bit for bit (asin/atan2 aside, which
 // the 1e-6 rad comparison tolerance covers).
+//
+// Filters are time-based (fix #4): each sample is weighted by its interval
+// relative to a reference interval, so at the reference rate (100 Hz
+// rotation, 50 Hz accel) the arithmetic is exactly v0's.
 #pragma once
 
 #include <cstddef>
@@ -33,8 +37,16 @@ class GestureEngine {
   wf_gesture_config cfg_;
 
   // Orientation (radians)
+  // Interval of a sample relative to `ref_ns`, with the gap clamp applied.
+  // 1.0 for a stream's first sample (no interval to measure yet).
+  double interval_ratio(int64_t t_ns, int64_t ref_ns, bool& have_last, int64_t& last_ns) const;
+
   wf_orientation ori_{};  // raw + smoothed pitch/roll
   bool orient_init_ = false;
+  bool have_last_rot_ = false;
+  int64_t last_rot_ns_ = 0;
+  bool have_last_acc_ = false;
+  int64_t last_acc_ns_ = 0;
   float base_pitch_ = 0.f;
   float base_roll_ = 0.f;
   wf_direction last_aim_ = WF_DIR_NONE;  // Kotlin's NEUTRAL; never emitted

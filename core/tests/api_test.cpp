@@ -47,6 +47,11 @@ TEST(GestureConfig, DefaultsMatchTheKotlinPrototype) {
   EXPECT_EQ(c.shake_decay, 0.9f);
   // Added in 1C (not in the prototype): one shake = one delete.
   EXPECT_EQ(c.shake_quiet_ns, 300000000);
+  // Added in 1C: the intervals the per-sample constants above refer to, and
+  // the gap clamp. At these intervals the filters are exactly v0's.
+  EXPECT_EQ(c.orient_ref_ns, 10000000);
+  EXPECT_EQ(c.shake_ref_ns, 20000000);
+  EXPECT_EQ(c.max_sample_gap_ns, 25000000);
   wf_gesture_config_default(nullptr);  // must not crash
 }
 
