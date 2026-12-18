@@ -44,3 +44,14 @@ clenches and 3 shakes, but the actual numbers performed were not counted):
   and shakes is unknown. What it does show: firm tilting alone fires 17
   SELECTs and 3 DELETEs (no clenches or shakes were asked for in those
   steps). Tuning needs recordings with known gestures (cued protocol).
+
+`watchos/guided_ultra2_1` (guided session; every gesture window labeled,
+so these are measured against known truth):
+- **Shake:** 6 cued shakes → v0 54 DELETEs (and 6 SELECTs); now exactly one
+  DELETE in each of the 6 windows (fixes #1, #3).
+- **Clench:** 10 cued clenches → v0 1 SELECT, now 0. The clenches peaked at
+  12–14 m/s² against the 14 m/s² threshold, so only one was strong enough,
+  and the session rules dropped it because no group had been aimed at yet
+  (fix #7; the guided session cues clenches before any tilt). Natural arm
+  movement reached 22 m/s², so lowering the threshold alone can't
+  separate clenches from movement. To be addressed in phase 2.2.
