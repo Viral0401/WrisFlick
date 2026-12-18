@@ -144,6 +144,14 @@ typedef struct wf_gesture_config {
 /** Fill `out` with the defaults above. No-op if out is NULL. */
 void wf_gesture_config_default(wf_gesture_config* out);
 
+/**
+ * Fill `out` with settings tuned on real Apple Watch recordings (phase 2.2):
+ * the defaults plus the clench tilt gate, a lower clench peak (your
+ * clenches measured 12-14 m/s^2) and a higher clench_open. Tuned with
+ * tools/tuning/score_cues.py on testdata/traces/watchos. No-op if NULL.
+ */
+void wf_gesture_config_watchos(wf_gesture_config* out);
+
 typedef int32_t wf_event_type;
 enum {
   WF_EVT_AIM = 1,    /* aim changed; `dir` holds the new group */

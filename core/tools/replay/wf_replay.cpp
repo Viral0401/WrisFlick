@@ -251,6 +251,11 @@ class Replay {
 wf_gesture_config config_from(const wfreplay::Metadata& meta) {
   wf_gesture_config cfg;
   wf_gesture_config_default(&cfg);
+  // Recordings from a platform replay with that platform's settings, as the
+  // app there runs them.
+  for (const auto& [key, value] : meta) {
+    if (key == "source" && value == "watchos") wf_gesture_config_watchos(&cfg);
+  }
   for (const auto& [key, value] : meta) {
     if (key == "display_rotation") {
       if (value != "0" && value != "180") throw std::runtime_error("display_rotation must be 0 or 180");

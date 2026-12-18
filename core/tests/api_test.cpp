@@ -154,3 +154,31 @@ TEST(Text, NullHandleIsSafe) {
   EXPECT_EQ(wf_text_wpm(nullptr), 0.0);
   wf_text_destroy(nullptr);
 }
+
+TEST(GestureConfig, WatchosPresetIsTheDefaultsPlusTheTunedClenchSettings) {
+  wf_gesture_config d, w;
+  wf_gesture_config_default(&d);
+  wf_gesture_config_watchos(&w);
+  EXPECT_EQ(w.clench_open, 11.0f);
+  EXPECT_EQ(w.clench_peak, 12.0f);
+  EXPECT_EQ(w.clench_max_tilt, 0.045f);
+  // Everything else is unchanged. (Compared field by field: memcmp would
+  // also compare the struct's padding bytes, whose contents are undefined.)
+  EXPECT_EQ(w.orient_alpha, d.orient_alpha);
+  EXPECT_EQ(w.aim_thresh_pitch, d.aim_thresh_pitch);
+  EXPECT_EQ(w.aim_thresh_roll, d.aim_thresh_roll);
+  EXPECT_EQ(w.aim_dead_zone, d.aim_dead_zone);
+  EXPECT_EQ(w.clench_close, d.clench_close);
+  EXPECT_EQ(w.clench_window_ns, d.clench_window_ns);
+  EXPECT_EQ(w.clench_cooldown_ns, d.clench_cooldown_ns);
+  EXPECT_EQ(w.clench_tilt_lookback_ns, d.clench_tilt_lookback_ns);
+  EXPECT_EQ(w.shake_thresh, d.shake_thresh);
+  EXPECT_EQ(w.shake_energy, d.shake_energy);
+  EXPECT_EQ(w.shake_decay, d.shake_decay);
+  EXPECT_EQ(w.shake_quiet_ns, d.shake_quiet_ns);
+  EXPECT_EQ(w.orient_ref_ns, d.orient_ref_ns);
+  EXPECT_EQ(w.shake_ref_ns, d.shake_ref_ns);
+  EXPECT_EQ(w.max_sample_gap_ns, d.max_sample_gap_ns);
+  EXPECT_EQ(w.display_rotation, d.display_rotation);
+  wf_gesture_config_watchos(nullptr);  // must not crash
+}

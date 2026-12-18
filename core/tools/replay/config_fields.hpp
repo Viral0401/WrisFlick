@@ -46,6 +46,8 @@ inline void set_config_field(wf_gesture_config& c, const std::string& assignment
 inline void apply_preset(wf_gesture_config& c, const std::string& name) {
   if (name == "default") {
     wf_gesture_config_default(&c);
+  } else if (name == "watchos") {
+    wf_gesture_config_watchos(&c);
   } else {
     throw std::runtime_error("unknown preset " + name);
   }

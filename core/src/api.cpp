@@ -125,6 +125,16 @@ void wf_gesture_config_default(wf_gesture_config* out) {
   out->display_rotation = 0;
 }
 
+void wf_gesture_config_watchos(wf_gesture_config* out) {
+  if (out == nullptr) return;
+  wf_gesture_config_default(out);
+  // Tuned on guided_ultra2_1 (clench 1/10 -> 8/10, shake 6/6, false
+  // triggers 6 -> 2). One session so far: validate on new recordings.
+  out->clench_open = 11.0f;
+  out->clench_peak = 12.0f;
+  out->clench_max_tilt = 0.045f;  // about 2.6 degrees
+}
+
 wf_gesture* wf_gesture_create(const wf_gesture_config* cfg) {
   wf_gesture_config c;
   if (cfg != nullptr) {
