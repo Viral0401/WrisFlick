@@ -11,3 +11,4 @@ a29bc48cd992c6e372f1accca9e7103288c97e91e19817c28f28476e8b4efe3e  ./traces/synth
 9d42221f17171841c50a180321a8e71518831271fcdeec2d84a415c429aabe3c  ./traces/synthetic/shake_delete.expected.csv
 078c56c9fb39bf2b1eaf7f0d42f822b17bff7aef79fdef3fa2d4ccd218fd4a30  ./traces/synthetic/shake_mid_word.expected.csv
 6bb5839c1035031dd3b8343b03bc29c09e74ce755dd8e21755c0769844dd67a5  ./traces/synthetic/type_hello_in.expected.csv
+21222fe208a636cd95ea9b41d55bf712d23968a3bd5b1d3e12c508bb25775784  ./traces/watchos/orientation_check_ultra2.expected.csv

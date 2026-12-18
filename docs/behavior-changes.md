@@ -22,3 +22,13 @@ tools/expected/regen_current.sh
 | 7 | **No typing before the first aim.** `wf_session`'s highlight starts as `WF_DIR_NONE` and clears on calibration; a SELECT is ignored until the user has aimed. Calibration also clears the gesture engine's current aim, so the next tilt in any direction emits AIM. | `clench_cooldown` (never aims): SELECT 2 → 0, typed `'AA'` → nothing, no session started. End-to-end cooldown coverage moves to `clench_cooldown_aimed` |
 | 8 | **WPM ends at the last commit.** The long press no longer moves the session end time (and so no longer produces a STATE row). | `type_hello_in`: session end 8500 → 7500 ms, WPM 12.18 → 14.24; `gestures_before_calibration`: end 3500 → 2800 ms. STATE rows at the long press removed in both |
 | 9 | **Comments only.** Corrected the threshold comments (10 m/s² is ≈ 1.02 g, not 1.4 g; 14 ≈ 1.43 g; 16 ≈ 1.63 g) in `GestureLogic.kt` and added g/degree equivalents to `wf_gesture_config`. No value changed. | None |
+
+## Seen on real Apple Watch data
+
+`watchos/orientation_check_ultra2` (Apple Watch Ultra 2, watchOS 26.5, 100 Hz):
+- **Fix #1:** v0 fired 2 SELECTs while the wrist was only tilting
+  firmly (bumps peaking at 19.3 and 17.7 m/s², above the shake threshold);
+  the current core fires none.
+- **Fix #4:** raw pitch/roll are bit-identical to v0; smoothed angles differ
+  by at most 0.044°, because the watch samples every 10.02 ms (not exactly
+  10 ms) and smoothing now scales with the real interval.
