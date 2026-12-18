@@ -169,3 +169,16 @@ final class CueScriptTests: XCTestCase {
         XCTAssertLessThan(total, 180)
     }
 }
+
+final class CueOrderTests: XCTestCase {
+    // The session rules ignore a clench until a group has been aimed at, so
+    // the tilts must come before the first clench (guided_ultra2_1 had them
+    // after, and every cued clench was dropped at session level).
+    func testTiltsComeBeforeTheFirstClench() {
+        let cues = CueScript.calibrationSession()
+        let firstClench = cues.firstIndex { $0.kind == .clench }!
+        let tilts: [Cue.Kind] = [.tiltUp, .tiltRight, .tiltDown, .tiltLeft]
+        let lastTilt = cues.lastIndex { tilts.contains($0.kind) }!
+        XCTAssertLessThan(lastTilt, firstClench)
+    }
+}

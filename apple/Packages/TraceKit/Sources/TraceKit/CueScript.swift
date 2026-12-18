@@ -25,7 +25,7 @@ public struct Cue: Sendable, Equatable {
 }
 
 public enum CueScript {
-    /// About 2.5 minutes: 10 single clenches, 6 single shakes, 4 held tilts,
+    /// About 2.5 minutes: 4 held tilts, 10 single clenches, 6 single shakes,
     /// 30 s of natural arm movement (to measure false triggers) and 5 s still.
     public static func calibrationSession() -> [Cue] {
         var cues: [Cue] = []
@@ -36,16 +36,8 @@ public enum CueScript {
         }
 
         add(.rest, "Get ready…", 3)
-        for _ in 1...10 {
-            add(.clench, "Clench once", 2.0)
-            add(.rest, "Rest", 2.0)
-        }
-        add(.rest, "Next: shakes", 3)
-        for _ in 1...6 {
-            add(.shake, "Shake once", 2.5)
-            add(.rest, "Rest, hold still", 3.0)
-        }
-        add(.rest, "Next: tilts", 3)
+        // Tilts first: the session ignores a clench until a group is aimed
+        // at, and the last tilt leaves one highlighted (aim is sticky).
         let tilts: [(Cue.Kind, String)] = [
             (.tiltUp, "UP: raise the 12 o'clock edge. Hold."),
             (.tiltRight, "RIGHT: lower the 3 o'clock edge. Hold."),
@@ -55,6 +47,16 @@ public enum CueScript {
         for (kind, text) in tilts {
             add(kind, text, 3.0)
             add(.rest, "Back to level", 2.5)
+        }
+        add(.rest, "Next: clenches", 3)
+        for _ in 1...10 {
+            add(.clench, "Clench once", 2.0)
+            add(.rest, "Rest", 2.0)
+        }
+        add(.rest, "Next: shakes", 3)
+        for _ in 1...6 {
+            add(.shake, "Shake once", 2.5)
+            add(.rest, "Rest, hold still", 3.0)
         }
         add(.move, "Move your arm naturally. No clench, no shake.", 30)
         add(.still, "Hold still", 5)
