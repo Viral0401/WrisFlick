@@ -17,6 +17,15 @@ struct PitchRoll {
   float roll;   // getOrientation values[2]
 };
 
+/// World "up" in device coordinates: the bottom row of Android's rotation
+/// matrix (R[6], R[7], R[8]), a unit vector.
+struct UpVector {
+  float x, y, z;
+};
+
+/// q = (x, y, z, w), rotating device -> world (Android rotation-vector convention).
+UpVector up_from_quaternion(float qx, float qy, float qz, float qw);
+
 /// q = (x, y, z, w), rotating device -> world (Android rotation-vector convention).
 PitchRoll pitch_roll_from_quaternion(float qx, float qy, float qz, float qw);
 

@@ -112,6 +112,12 @@ typedef struct wf_gesture_config {
   float clench_close;      /* |a| below this closes the window early 9.0 (~0.92 g) */
   int64_t clench_window_ns;   /* window length                             150 ms */
   int64_t clench_cooldown_ns; /* quiet time after a SELECT                 300 ms */
+  float clench_max_tilt;   /* a clench jolts the watch without rotating it:
+                              if "up" moved more than this (radians) from
+                              clench_tilt_lookback_ns before the jolt until
+                              the decision, it was arm movement, not a
+                              clench. 0 = off (v0)                            0 */
+  int64_t clench_tilt_lookback_ns; /* see clench_max_tilt                150 ms */
 
   /* Shake -> DELETE */
   float shake_thresh;      /* |a| above this adds (|a| - thresh) per

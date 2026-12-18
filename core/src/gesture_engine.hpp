@@ -12,8 +12,11 @@
 // rotation, 50 Hz accel) the arithmetic is exactly v0's.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+
+#include "orientation.hpp"
 
 #include "wrisflick/wrisflick.h"
 
@@ -50,6 +53,19 @@ class GestureEngine {
   float base_pitch_ = 0.f;
   float base_roll_ = 0.f;
   wf_direction last_aim_ = WF_DIR_NONE;  // Kotlin's NEUTRAL; never emitted
+
+  // Recent "up" vectors for the clench tilt gate: a fixed ring buffer
+  // (no allocation per sample). 64 samples cover 640 ms at 100 Hz.
+  struct UpSample {
+    int64_t t_ns;
+    UpVector up;
+  };
+  std::array<UpSample, 64> ups_{};
+  size_t ups_next_ = 0;
+  size_t ups_count_ = 0;
+  /// True if "up" turned more than clench_max_tilt between
+  /// (window_start - lookback) and now: arm movement, not a clench.
+  bool tilted_since(int64_t from_ns) const;
 
   // Clench
   bool in_clench_window_ = false;

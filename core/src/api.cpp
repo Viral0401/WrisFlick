@@ -113,6 +113,8 @@ void wf_gesture_config_default(wf_gesture_config* out) {
   out->clench_close = 9.0f;
   out->clench_window_ns = 150000000;
   out->clench_cooldown_ns = 300000000;
+  out->clench_max_tilt = 0.0f;  // off: v0 behavior unless a preset enables it
+  out->clench_tilt_lookback_ns = 150000000;
   out->shake_thresh = 16.0f;
   out->shake_energy = 18.0f;
   out->shake_decay = 0.9f;

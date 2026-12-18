@@ -354,3 +354,86 @@ TEST_F(Gestures, CalibrateClearsTheAimSoTheSameDirectionFiresAgain) {
   ASSERT_EQ(ev.size(), 1u);           // v0 emitted nothing: RIGHT was still "current"
   EXPECT_EQ(ev[0].dir, WF_DIR_RIGHT);
 }
+
+// ---- Phase 2.2: clench tilt gate --------------------------------------------
+// A clench jolts the watch but barely rotates it; moving the arm rotates it.
+
+namespace {
+// Interleave rotation (pitch in degrees about X) and accel magnitude samples
+// every 10 ms, like Apple Watch's single 100 Hz stream.
+std::vector<wf_event> feed_both(wf_gesture* g, int64_t& t,
+                                std::initializer_list<std::pair<double, float>> samples) {
+  std::vector<wf_event> all;
+  for (auto [pitch_deg, mag] : samples) {
+    t += 10 * kMs;
+    const double a = -pitch_deg * kDeg;  // rotation about X gives pitch = -angle
+    wf_event ev[WF_MAX_EVENTS_PER_SAMPLE];
+    int n = wf_gesture_feed_rotation(g, t, static_cast<float>(std::sin(a / 2)), 0.f, 0.f,
+                                     static_cast<float>(std::cos(a / 2)), ev, WF_MAX_EVENTS_PER_SAMPLE);
+    all.insert(all.end(), ev, ev + std::max(n, 0));
+    n = wf_gesture_feed_accel(g, t, 0.f, 0.f, mag, ev, WF_MAX_EVENTS_PER_SAMPLE);
+    all.insert(all.end(), ev, ev + std::max(n, 0));
+  }
+  return all;
+}
+
+wf_gesture* gated(float max_tilt_deg) {
+  wf_gesture_config c;
+  wf_gesture_config_default(&c);
+  c.clench_max_tilt = static_cast<float>(max_tilt_deg * kDeg);
+  return wf_gesture_create(&c);
+}
+
+int selects(const std::vector<wf_event>& ev) {
+  int n = 0;
+  for (const auto& e : ev) n += e.type == WF_EVT_SELECT;
+  return n;
+}
+}  // namespace
+
+TEST(ClenchTiltGate, SteadyWristClenchStillSelects) {
+  wf_gesture* g = gated(3.5);
+  int64_t t = 0;
+  feed_both(g, t, {{0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}});
+  const auto ev = feed_both(g, t, {{0.5, 15.f}, {1.0, 12.f}, {1.0, 7.5f}});
+  wf_gesture_destroy(g);
+  EXPECT_EQ(selects(ev), 1);
+}
+
+TEST(ClenchTiltGate, JoltWhileTheWatchRotatesIsArmMovement) {
+  wf_gesture* g = gated(3.5);
+  int64_t t = 0;
+  feed_both(g, t, {{0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}});
+  const auto ev = feed_both(g, t, {{4, 15.f}, {8, 12.f}, {12, 7.5f}});  // rotating 12 degrees
+  wf_gesture_destroy(g);
+  EXPECT_EQ(selects(ev), 0);
+}
+
+TEST(ClenchTiltGate, RotationJustBeforeTheJoltCounts) {
+  wf_gesture* g = gated(3.5);
+  int64_t t = 0;
+  feed_both(g, t, {{0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}});
+  feed_both(g, t, {{3, kG}, {6, kG}, {9, kG}, {10, kG}});  // swing ends 40 ms before the jolt
+  const auto ev = feed_both(g, t, {{10, 15.f}, {10, 12.f}, {10, 7.5f}});
+  wf_gesture_destroy(g);
+  EXPECT_EQ(selects(ev), 0);
+}
+
+TEST(ClenchTiltGate, RotationLongBeforeTheJoltIsIgnored) {
+  wf_gesture* g = gated(3.5);
+  int64_t t = 0;
+  feed_both(g, t, {{0, kG}, {5, kG}, {10, kG}});
+  for (int i = 0; i < 30; ++i) feed_both(g, t, {{10, kG}});  // 300 ms steady: older than the lookback
+  const auto ev = feed_both(g, t, {{10, 15.f}, {10, 12.f}, {10, 7.5f}});
+  wf_gesture_destroy(g);
+  EXPECT_EQ(selects(ev), 1);
+}
+
+TEST(ClenchTiltGate, OffByDefaultLikeV0) {
+  wf_gesture* g = wf_gesture_create(nullptr);
+  int64_t t = 0;
+  feed_both(g, t, {{0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}, {0, kG}});
+  const auto ev = feed_both(g, t, {{4, 15.f}, {8, 12.f}, {12, 7.5f}});
+  wf_gesture_destroy(g);
+  EXPECT_EQ(selects(ev), 1);
+}

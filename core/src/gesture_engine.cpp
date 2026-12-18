@@ -40,8 +40,39 @@ void GestureEngine::calibrate() {
   last_aim_ = WF_DIR_NONE;
 }
 
+bool GestureEngine::tilted_since(int64_t from_ns) const {
+  if (ups_count_ == 0) return false;
+  const double cos_limit = std::cos(static_cast<double>(cfg_.clench_max_tilt));
+  // Oldest sample at or after from_ns is the reference; if none is that old,
+  // the oldest kept sample is.
+  const size_t oldest = (ups_next_ + ups_.size() - ups_count_) % ups_.size();
+  size_t ref = oldest;
+  for (size_t k = 0; k < ups_count_; ++k) {
+    const size_t i = (oldest + k) % ups_.size();
+    if (ups_[i].t_ns >= from_ns) {
+      ref = i;
+      break;
+    }
+  }
+  const UpVector& a = ups_[ref].up;
+  for (size_t k = 0; k < ups_count_; ++k) {
+    const size_t i = (oldest + k) % ups_.size();
+    if (ups_[i].t_ns < ups_[ref].t_ns) continue;
+    const UpVector& b = ups_[i].up;
+    const double dot = static_cast<double>(a.x) * b.x + static_cast<double>(a.y) * b.y +
+                       static_cast<double>(a.z) * b.z;
+    if (dot < cos_limit) return true;  // angle > clench_max_tilt
+  }
+  return false;
+}
+
 size_t GestureEngine::on_rotation(int64_t t_ns, float qx, float qy, float qz, float qw,
                                   wf_event* out) {
+  // Phase 2.2: remember where "up" was, for the clench tilt gate.
+  ups_[ups_next_] = UpSample{t_ns, up_from_quaternion(qx, qy, qz, qw)};
+  ups_next_ = (ups_next_ + 1) % ups_.size();
+  if (ups_count_ < ups_.size()) ++ups_count_;
+
   PitchRoll raw = pitch_roll_from_quaternion(qx, qy, qz, qw);
   // Fix #5: directions are relative to the screen as drawn. A UI turned 180
   // degrees about the screen normal maps device "up" (x, y, z) to (-x, -y, z),
@@ -117,7 +148,10 @@ size_t GestureEngine::on_accel(int64_t t_ns, float ax, float ay, float az, wf_ev
     if (end_window) {
       // A peak past the shake threshold means this bump was (part of) a shake,
       // not a clench (fix #1; v0 selected here too).
-      if (clench_peak_ >= cfg_.clench_peak && clench_peak_ <= cfg_.shake_thresh) {
+      // Phase 2.2 (when enabled): a jolt while the watch rotated is arm movement.
+      const bool steady = cfg_.clench_max_tilt <= 0.f ||
+                          !tilted_since(clench_start_ns_ - cfg_.clench_tilt_lookback_ns);
+      if (clench_peak_ >= cfg_.clench_peak && clench_peak_ <= cfg_.shake_thresh && steady) {
         out[n++] = make_event(WF_EVT_SELECT, t_ns);
         clench_cooldown_until_ = t_ns + cfg_.clench_cooldown_ns;
       }

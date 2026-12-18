@@ -29,6 +29,8 @@ inline void set_config_field(wf_gesture_config& c, const std::string& assignment
   WF_FIELD(f, clench_close)
   WF_FIELD(i64, clench_window_ns)
   WF_FIELD(i64, clench_cooldown_ns)
+  WF_FIELD(f, clench_max_tilt)
+  WF_FIELD(i64, clench_tilt_lookback_ns)
   WF_FIELD(f, shake_thresh)
   WF_FIELD(f, shake_energy)
   WF_FIELD(f, shake_decay)
