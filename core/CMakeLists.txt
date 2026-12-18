@@ -63,6 +63,9 @@ endif()
 if(WF_BUILD_TOOLS OR WF_BUILD_TESTS)
   add_executable(wf_replay tools/replay/wf_replay.cpp)
   target_link_libraries(wf_replay PRIVATE wrisflick wf_build_options)
+  # Gesture engine alone, with config overrides: the tuning harness.
+  add_executable(wf_detect tools/replay/wf_detect.cpp)
+  target_link_libraries(wf_detect PRIVATE wrisflick wf_build_options)
 endif()
 
 # ---------------------------------------------------------------- tests
