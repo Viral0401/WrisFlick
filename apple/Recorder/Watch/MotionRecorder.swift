@@ -18,10 +18,25 @@ final class RecordingSink: @unchecked Sendable {
         self.writer = try TraceWriter(output: try FileTraceOutput(url: url), metadata: metadata)
     }
 
-    /// Call on `queue` (the motion handler already runs there).
-    func writeOnQueue(_ sample: MotionSample) {
-        dispatchPrecondition(condition: .onQueue(queue))
-        run { try $0.write(sample) }
+    /// The CoreMotion handler. It is built here, in a class that isn't tied to
+    /// the main actor, on purpose: a closure created inside a @MainActor
+    /// method inherits main-actor isolation in Swift 6, and when CoreMotion
+    /// calls it on this background queue the runtime's isolation check traps
+    /// (EXC_BREAKPOINT). This closure has no isolation and runs on `queue`.
+    func motionHandler() -> CMDeviceMotionHandler {
+        return { [self] data, _ in
+            guard let d = data else { return }
+            dispatchPrecondition(condition: .onQueue(queue))
+            run {
+                try $0.write(MotionSample(
+                    timestamp: d.timestamp,
+                    attitude: Quaternion(x: d.attitude.quaternion.x, y: d.attitude.quaternion.y,
+                                         z: d.attitude.quaternion.z, w: d.attitude.quaternion.w),
+                    gravity: Vector3(x: d.gravity.x, y: d.gravity.y, z: d.gravity.z),
+                    userAcceleration: Vector3(x: d.userAcceleration.x, y: d.userAcceleration.y,
+                                              z: d.userAcceleration.z)))
+            }
+        }
     }
 
     func note(_ text: String, at t: Int64) { queue.async { self.run { try $0.write(note: text, at: t) } } }
@@ -102,16 +117,9 @@ final class MotionRecorder {
             queue.maxConcurrentOperationCount = 1
             queue.underlyingQueue = sink.queue
             motion.deviceMotionUpdateInterval = 1.0 / 100.0
-            motion.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: queue) { data, _ in
-                guard let d = data else { return }
-                sink.writeOnQueue(MotionSample(
-                    timestamp: d.timestamp,
-                    attitude: Quaternion(x: d.attitude.quaternion.x, y: d.attitude.quaternion.y,
-                                         z: d.attitude.quaternion.z, w: d.attitude.quaternion.w),
-                    gravity: Vector3(x: d.gravity.x, y: d.gravity.y, z: d.gravity.z),
-                    userAcceleration: Vector3(x: d.userAcceleration.x, y: d.userAcceleration.y,
-                                              z: d.userAcceleration.z)))
-            }
+            // The handler must not be a closure written here (see motionHandler()).
+            motion.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: queue,
+                                            withHandler: sink.motionHandler())
             runtime.start()
             protocolInUse = p
             stepIndex = 0
