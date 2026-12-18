@@ -27,10 +27,10 @@ struct RecordingProtocol: Identifiable, Sendable, Equatable {
         steps: [
             Step(text: "Hold still, watch level. Tap Next."),
             Step(text: "Calibrate: hold level, tap Next.", calibrates: true),
-            Step(text: "Tilt UP (top edge up) and hold 3 s."),
-            Step(text: "Tilt RIGHT and hold 3 s."),
-            Step(text: "Tilt DOWN and hold 3 s."),
-            Step(text: "Tilt LEFT and hold 3 s."),
+            Step(text: "UP: raise the 12 o'clock edge toward the ceiling. Hold 3 s."),
+            Step(text: "RIGHT: lower the 3 o'clock edge toward the floor. Hold 3 s."),
+            Step(text: "DOWN: lower the 12 o'clock edge toward the floor. Hold 3 s."),
+            Step(text: "LEFT: lower the 9 o'clock edge toward the floor. Hold 3 s."),
             Step(text: "Back to level, hold 3 s. Then Stop."),
         ])
 
@@ -39,10 +39,10 @@ struct RecordingProtocol: Identifiable, Sendable, Equatable {
         title: "Gestures",
         steps: [
             Step(text: "Calibrate: hold a comfortable neutral pose, tap Next.", calibrates: true),
-            Step(text: "Tilt UP and back, 3 times."),
-            Step(text: "Tilt RIGHT and back, 3 times."),
-            Step(text: "Tilt DOWN and back, 3 times."),
-            Step(text: "Tilt LEFT and back, 3 times."),
+            Step(text: "UP (12 o'clock edge rises) and back, 3 times."),
+            Step(text: "RIGHT (3 o'clock edge drops) and back, 3 times."),
+            Step(text: "DOWN (12 o'clock edge drops) and back, 3 times."),
+            Step(text: "LEFT (9 o'clock edge drops) and back, 3 times."),
             Step(text: "Clench 5 times, pausing between."),
             Step(text: "Shake once. Wait. Repeat 3 times."),
             Step(text: "Hold still 10 s. Then Stop."),
