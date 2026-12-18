@@ -59,8 +59,14 @@ Rules:
    - The ring must draw **UP at the top**: add a UI test, because the Android ring
      has this bug.
 4. XCTest (including replay of the shared traces) and an Xcode build in CI.
-5. Tune per platform with real traces: clench/shake thresholds,
-   `shake_quiet_ns`, `max_sample_gap_ns`, per-direction comfort.
+5. **2.2 in progress:** tune per platform with real traces.
+   - Done: guided (cued) recording mode with labeled gesture windows;
+     `wf_detect` + `tools/tuning/score_cues.py`; clench tilt gate;
+     `wf_gesture_config_watchos()` (clench 1/10 → 8/10 on one session,
+     shake 6/6, false triggers 6 → 2).
+   - Next: validate the preset on a new guided recording it hasn't seen;
+     then retune with all sessions together if needed.
+   - Later: `shake_quiet_ns`, `max_sample_gap_ns`, per-direction comfort.
 
 ## Phase 3: better prediction + user study
 
