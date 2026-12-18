@@ -6,7 +6,7 @@
 # crown=right
 # quaternion_convention=as_is
 # app_version=1
-# description=Gestures protocol on Apple Watch Ultra 2 (right wrist; crown right): tilts in four directions and back (large whole-arm movements), 5 clenches, 3 shakes, 10 s still.
+# description=Gestures protocol on Apple Watch Ultra 2 (right wrist; crown right): tilts in four directions and back (large whole-arm movements), then clenches and shakes (the prompts asked for 5 and 3; the actual counts were not tracked), 10 s still.
 t_ns,kind,v0,v1,v2,v3,v4,v5
 1081005874333,NOTE,step: Calibrate: hold a comfortable neutral pose; tap Next.,,,,,
 1081026435792,ROT,0.130937994,-0.0218232349,6.91054063e-18,0.99115032,,

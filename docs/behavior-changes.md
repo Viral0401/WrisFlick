@@ -33,13 +33,14 @@ tools/expected/regen_current.sh
   by at most 0.044°, because the watch samples every 10.02 ms (not exactly
   10 ms) and smoothing now scales with the real interval.
 
-`watchos/gestures_ultra2_1` (same watch; 214 s; 5 clenches and 3 shakes
-requested, plus tilts):
-- **Shake (fixes #1 and #3):** during the 3 requested shakes, v0 fired 210
-  DELETEs and 21 SELECTs; the current core fires 5 DELETEs and 2 SELECTs.
-  Over the whole trace: DELETE 217 → 8, SELECT 57 → 27.
+`watchos/gestures_ultra2_1` (same watch; 214 s; the prompts asked for 5
+clenches and 3 shakes, but the actual numbers performed were not counted):
+- **Shake (fixes #1 and #3):** during the shake step, v0 fired 210 DELETEs
+  and 21 SELECTs; the current core fires 5 DELETEs and 2 SELECTs on the
+  same movements. Over the whole trace: DELETE 217 → 8, SELECT 57 → 27.
 - **Fix #7:** one more AIM than v0 (93 → 94): calibration clears the
   aim, so the first tilt after it emits AIM again.
-- Still to tune in phase 2.2 (thresholds unchanged so far): 5 clenches
-  → 8 SELECTs; 3 shakes → 5 DELETEs; firm tilting fires 17 SELECTs and
-  3 DELETEs.
+- Not usable for tuning detection accuracy: the true number of clenches
+  and shakes is unknown. What it does show: firm tilting alone fires 17
+  SELECTs and 3 DELETEs (no clenches or shakes were asked for in those
+  steps). Tuning needs recordings with known gestures (cued protocol).
