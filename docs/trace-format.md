@@ -80,10 +80,11 @@ should store `qw ≥ 0`.
   write `qw = sqrt(max(0, 1 − qx² − qy² − qz²))`.
 - Apple: `CMDeviceMotion.attitude.quaternion` with reference frame
   `.xArbitraryZVertical`, written as-is or conjugated according to the
-  `quaternion_convention` metadata key. **Which one is correct is still to be
-  confirmed on a real Apple Watch:** `tools/tracecheck` compares the bottom
-  row of `R` with the measured gravity reaction during still, tilted periods
-  and reports which convention matches. This section will record the answer.
+  `quaternion_convention` metadata key. **Answer: `as_is`.** On an Apple
+  Watch Ultra 2 (watchOS 26.5), `tools/tracecheck` found the gravity
+  reaction and the quaternion's "up" agree within a median 0.34° over 8,404
+  still samples as written, versus 15.5° conjugated. CoreMotion's attitude
+  quaternion is already device → world and is written unchanged.
 
 `v4, v5`: Android recorders also write `SensorManager.getOrientation`'s
 `pitch = values[1]` and `roll = values[2]` for that sample. Replay tests use

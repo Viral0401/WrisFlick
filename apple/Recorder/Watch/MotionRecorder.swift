@@ -76,8 +76,9 @@ final class MotionRecorder {
     private(set) var startedAt: Date?
     private(set) var lastSavedRows = 0
 
-    /// Which CoreMotion quaternion convention to write. To be confirmed with
-    /// the orientation-check recording and tools/tracecheck.
+    /// Which CoreMotion quaternion convention to write. Confirmed on an Apple
+    /// Watch Ultra 2 with the orientation-check recording and tools/tracecheck:
+    /// as written, "up" matches gravity within 0.34 deg (conjugate: 15.5 deg).
     static let quaternionConvention: QuaternionConvention = .asIs
 
     private let motion = CMMotionManager()
