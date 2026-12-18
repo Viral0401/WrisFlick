@@ -43,13 +43,13 @@ public final class TraceWriter {
         let header = [
             "# wrisflick-trace v1",
             "# source=watchos",
-            "# device=\(Self.clean(metadata.device))",
+            "# device=\(Self.cleanMetadata(metadata.device))",
             "# rot_source=CMDeviceMotion/xArbitraryZVertical",
-            "# wrist=\(Self.clean(metadata.wrist))",
-            "# crown=\(Self.clean(metadata.crown))",
+            "# wrist=\(Self.cleanMetadata(metadata.wrist))",
+            "# crown=\(Self.cleanMetadata(metadata.crown))",
             "# quaternion_convention=\(metadata.quaternionConvention.rawValue)",
-            "# app_version=\(Self.clean(metadata.appVersion))",
-            "# description=\(Self.clean(metadata.description))",
+            "# app_version=\(Self.cleanMetadata(metadata.appVersion))",
+            "# description=\(Self.cleanMetadata(metadata.description))",
             "t_ns,kind,v0,v1,v2,v3,v4,v5",
         ]
         try output.append(header.joined(separator: "\n") + "\n")
@@ -93,7 +93,13 @@ public final class TraceWriter {
         buffer.removeAll(keepingCapacity: true)
     }
 
-    /// Metadata and notes must not contain commas or line breaks.
+    /// Metadata lines ("# key=value") may contain commas (e.g. "Watch7,5")
+    /// but not line breaks.
+    static func cleanMetadata(_ s: String) -> String {
+        s.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
+    }
+
+    /// CSV fields (notes, UI args) must not contain commas or line breaks.
     static func clean(_ s: String) -> String {
         s.replacingOccurrences(of: ",", with: ";")
             .replacingOccurrences(of: "\n", with: " ")

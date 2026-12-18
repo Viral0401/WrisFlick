@@ -70,7 +70,8 @@ final class WriterTests: XCTestCase {
         XCTAssertTrue(lines.contains("# source=watchos"))
         XCTAssertTrue(lines.contains("# rot_source=CMDeviceMotion/xArbitraryZVertical"))
         XCTAssertTrue(lines.contains("# quaternion_convention=as_is"))
-        XCTAssertTrue(lines.contains("# description=unit; test"))  // no commas in metadata
+        XCTAssertTrue(lines.contains("# device=Watch7,1"))         // commas are fine in metadata
+        XCTAssertTrue(lines.contains("# description=unit, test"))
         XCTAssertEqual(lines.last, "t_ns,kind,v0,v1,v2,v3,v4,v5")
         XCTAssertTrue(out.closed)
     }
