@@ -136,3 +136,36 @@ final class FileNameTests: XCTestCase {
         XCTAssertEqual(TraceFileName.sanitized(""), "trace.trace.csv")
     }
 }
+
+final class CueScriptTests: XCTestCase {
+    private let cues = CueScript.calibrationSession()
+
+    func testSessionHasTheAdvertisedGestureCounts() {
+        func count(_ k: Cue.Kind) -> Int { cues.filter { $0.kind == k }.count }
+        XCTAssertEqual(count(.clench), 10)
+        XCTAssertEqual(count(.shake), 6)
+        XCTAssertEqual(count(.tiltUp) + count(.tiltRight) + count(.tiltDown) + count(.tiltLeft), 4)
+        XCTAssertEqual(count(.move), 1)
+        XCTAssertEqual(count(.still), 1)
+    }
+
+    func testEveryGestureIsFollowedByARest() {
+        for (i, cue) in cues.enumerated() where [.clench, .shake].contains(cue.kind) {
+            XCTAssertEqual(cues[i + 1].kind, .rest, "cue \(i) \(cue.kind)")
+        }
+    }
+
+    func testNotesAreUniqueAndMachineReadable() {
+        let notes = cues.filter { !$0.isRest }.flatMap { [$0.startNote, $0.endNote] }
+        XCTAssertEqual(Set(notes).count, notes.count)
+        XCTAssertEqual(cues.first { $0.kind == .clench }?.startNote, "cue_start:clench:1")
+        XCTAssertEqual(cues.last { $0.kind == .shake }?.endNote, "cue_end:shake:6")
+        for n in notes { XCTAssertFalse(n.contains(",")) }  // NOTE text can't contain commas
+    }
+
+    func testSessionTakesAboutTwoAndAHalfMinutes() {
+        let total = CueScript.totalSeconds(cues)
+        XCTAssertGreaterThan(total, 120)
+        XCTAssertLessThan(total, 180)
+    }
+}
