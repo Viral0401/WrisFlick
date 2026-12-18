@@ -32,3 +32,14 @@ tools/expected/regen_current.sh
 - **Fix #4:** raw pitch/roll are bit-identical to v0; smoothed angles differ
   by at most 0.044°, because the watch samples every 10.02 ms (not exactly
   10 ms) and smoothing now scales with the real interval.
+
+`watchos/gestures_ultra2_1` (same watch; 214 s; 5 clenches and 3 shakes
+requested, plus tilts):
+- **Shake (fixes #1 and #3):** during the 3 requested shakes, v0 fired 210
+  DELETEs and 21 SELECTs; the current core fires 5 DELETEs and 2 SELECTs.
+  Over the whole trace: DELETE 217 → 8, SELECT 57 → 27.
+- **Fix #7:** one more AIM than v0 (93 → 94): calibration clears the
+  aim, so the first tilt after it emits AIM again.
+- Still to tune in phase 2.2 (thresholds unchanged so far): 5 clenches
+  → 8 SELECTs; 3 shakes → 5 DELETEs; firm tilting fires 17 SELECTs and
+  3 DELETEs.
