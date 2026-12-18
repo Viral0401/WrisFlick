@@ -1,4 +1,5 @@
 import Foundation
+import TraceKit
 
 /// One prompt shown while recording. Its text is also written to the trace
 /// as a NOTE row, so every recording is labeled with what the user was asked
@@ -16,8 +17,22 @@ struct RecordingProtocol: Identifiable, Sendable, Equatable {
     let steps: [Step]
     /// Shows a Commit button that writes UI TAP rows (free typing).
     var allowsCommit = false
+    /// Guided session: after calibrating, these cues play on a timer.
+    var cues: [Cue] = []
 
-    static let all: [RecordingProtocol] = [orientationCheck, gestures, freeTyping]
+    static let all: [RecordingProtocol] = [guided, orientationCheck, gestures, freeTyping]
+
+    /// The watch taps your wrist and says what to do, one gesture at a time
+    /// (TraceKit CueScript). Every gesture window is labeled in the trace,
+    /// so detection can be measured and tuned against known truth.
+    static let guided = RecordingProtocol(
+        id: "guided",
+        title: "Guided session (taps)",
+        steps: [
+            Step(text: "Hold a comfortable neutral pose, then tap Calibrate.", calibrates: true),
+            Step(text: "Follow the taps."),
+        ],
+        cues: CueScript.calibrationSession())
 
     /// Short, decisive recording for the quaternion-convention question:
     /// still periods while tilted (see tools/tracecheck).

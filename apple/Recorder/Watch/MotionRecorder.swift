@@ -76,6 +76,13 @@ final class MotionRecorder {
     private(set) var startedAt: Date?
     private(set) var lastSavedRows = 0
 
+    // Guided (cued) sessions: the current cue and its position.
+    private(set) var cue: Cue?
+    private(set) var cuePosition = 0
+    private(set) var cueTotal = 0
+    private var cueTask: Task<Void, Never>?
+    private var cueWindowOpen = false  // a cue_start was written without its cue_end
+
     /// Which CoreMotion quaternion convention to write. Confirmed on an Apple
     /// Watch Ultra 2 with the orientation-check recording and tools/tracecheck:
     /// as written, "up" matches gravity within 0.34 deg (conjugate: 15.5 deg).
@@ -136,10 +143,42 @@ final class MotionRecorder {
     func next() {
         guard status == .recording, let p = protocolInUse, let sink else { return }
         let now = uptimeNanoseconds()
-        if p.steps[stepIndex].calibrates { sink.ui(.calibrate, at: now) }
+        let calibrated = p.steps[stepIndex].calibrates
+        if calibrated { sink.ui(.calibrate, at: now) }
         guard stepIndex + 1 < p.steps.count else { return }
         stepIndex += 1
         sink.note("step: \(p.steps[stepIndex].text)", at: now)
+        // Guided sessions run their cues by themselves once calibrated.
+        if calibrated && !p.cues.isEmpty { runCues(p.cues) }
+    }
+
+    /// Plays the cues on a timer: a wrist tap and a NOTE row at the start of
+    /// each gesture, a NOTE row at its end, then stops and saves by itself.
+    private func runCues(_ cues: [Cue]) {
+        cueTotal = cues.filter { !$0.isRest }.count
+        cueTask = Task { @MainActor [weak self] in
+            var done = 0
+            for c in cues {
+                guard let self, self.status == .recording, !Task.isCancelled else { return }
+                self.cue = c
+                if !c.isRest {
+                    done += 1
+                    self.cuePosition = done
+                    self.sink?.note(c.startNote, at: uptimeNanoseconds())
+                    self.cueWindowOpen = true
+                    WKInterfaceDevice.current().play(.start)
+                }
+                try? await Task.sleep(for: .seconds(c.seconds))
+                if Task.isCancelled { return }
+                if !c.isRest {
+                    self.sink?.note(c.endNote, at: uptimeNanoseconds())
+                    self.cueWindowOpen = false
+                }
+            }
+            guard let self else { return }
+            WKInterfaceDevice.current().play(.success)
+            self.stop()
+        }
     }
 
     func mark() { sink?.note("mark", at: uptimeNanoseconds()) }
@@ -148,6 +187,18 @@ final class MotionRecorder {
 
     func stop() {
         guard status == .recording, let sink else { return }
+        // Stopped by hand in the middle of a cue: close its window, and mark
+        // that the session didn't finish.
+        if let task = cueTask {
+            task.cancel()
+            cueTask = nil
+            if let c = cue, cueWindowOpen { sink.note(c.endNote, at: uptimeNanoseconds()) }
+            if cuePosition < cueTotal || cueWindowOpen { sink.note("stopped_early", at: uptimeNanoseconds()) }
+        }
+        cueWindowOpen = false
+        cue = nil
+        cuePosition = 0
+        cueTotal = 0
         motion.stopDeviceMotionUpdates()
         runtime.stop()
         status = .saving

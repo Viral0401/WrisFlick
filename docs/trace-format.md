@@ -116,8 +116,17 @@ watch lying face-up at rest reads about `(0, 0, +9.81)`.
 ### `NOTE`: annotation
 
 `v0` is free text with no commas. Engines ignore it. It is for humans reading
-the trace (e.g. `expect SELECT`), and later for gesture labels used to train
-models.
+the trace (e.g. `expect SELECT`), and for gesture labels used to tune and
+train.
+
+Labels written by recorders (machine-readable):
+
+| Note | Meaning |
+|---|---|
+| `step: <text>` | a guided step began (the prompt shown) |
+| `mark` | the user tapped Mark at this moment |
+| `cue_start:<kind>:<n>` / `cue_end:<kind>:<n>` | the window of the n-th cued gesture of a kind: `clench`, `shake`, `tilt_up`, `tilt_right`, `tilt_down`, `tilt_left`, `move` (natural movement, no gesture), `still`. In a guided session exactly one such gesture is expected inside each `clench`/`shake` window, and none inside `move`/`still` |
+| `stopped_early` | a guided session was stopped before its last cue |
 
 ## Number formatting
 

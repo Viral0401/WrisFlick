@@ -70,6 +70,14 @@ struct RecordingView: View {
     let recorder: MotionRecorder
 
     var body: some View {
+        if let cue = recorder.cue {
+            CueView(cue: cue, position: recorder.cuePosition, total: recorder.cueTotal) { recorder.stop() }
+        } else {
+            stepsView
+        }
+    }
+
+    private var stepsView: some View {
         ScrollView {
             VStack(spacing: 6) {
                 if let started = recorder.startedAt {
@@ -91,6 +99,29 @@ struct RecordingView: View {
                     Button("Stop", role: .destructive) { recorder.stop() }
                 }
             }
+        }
+    }
+}
+
+/// Guided session: one big instruction; the watch taps the wrist when a
+/// gesture is due. Rest screens are dimmed.
+struct CueView: View {
+    let cue: Cue
+    let position: Int
+    let total: Int
+    let onStop: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text("\(position) of \(total)")
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
+            Text(cue.text)
+                .font(cue.isRest ? .body : .title3.bold())
+                .foregroundStyle(cue.isRest ? .secondary : .primary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Button("Stop", role: .destructive, action: onStop)
         }
     }
 }
